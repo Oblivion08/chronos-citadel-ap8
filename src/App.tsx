@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { levels, type Level } from './gameData'
+import { levels as term1Levels, type Level } from './gameData'
+import { levels as term2Levels } from './gameDataTerm2'
+import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, logoutStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
+const campaigns = { 1: term1Levels, 2: term2Levels }
+const weekLabel = (level: Level) => term2Levels.includes(level) ? (['1','2','3','4','5','6–7','8','9','10'][level.week-1] || String(level.week)) : String(level.week)
 import type { SavedProgress } from './firebase'
 
 type Screen = 'gate' | 'map' | 'level' | 'role' | 'order' | 'quiz' | 'result'
@@ -13,37 +17,15 @@ const roles: PlayerRole[] = [
   { id: 'guardian', name: 'The Guardian', icon: '🛡️', color: '#f3a7b8', title: 'Tagapagtanggol ng Panahon', description: 'Pinoprotektahan ang daloy ng kasaysayan at natututo sa pagkakamali.', power: 'Second Chance', detail: 'I-activate bago sumagot. Kung mali ang unang sagot, may isang pagkakataong sumubok muli.' },
 ]
 
-const emptyProgress: PlayerProgress = {
-  player: '', section: '', stars: 0, coins: 0, completed: [], scores: {},
-}
-
-const localKey = 'chronos-citadel-ap8-progress-v1'
-const term2Url = 'https://chronos-citadel-term2-ap8.vercel.app/'
-const incomingRole = roles.find(item => item.id === new URLSearchParams(window.location.search).get('role'))?.id
-function termLink(url: string, role?: RoleId) {
-  const target = new URL(url)
-  if (role) target.searchParams.set('role', role)
-  return target.toString()
-}
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
-// Keep Vercel branch previews from writing to the live classroom database.
-const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' ||
-  (window.location.hostname.startsWith('chronos-citadel-ap8-') && window.location.hostname.endsWith('.vercel.app'))
-const firebaseConfigured = !isPreview && Boolean(
-  import.meta.env.VITE_FIREBASE_API_KEY &&
-  import.meta.env.VITE_FIREBASE_PROJECT_ID &&
-  import.meta.env.VITE_FIREBASE_APP_ID,
-)
-
-function readLocal(): PlayerProgress {
-  try {
-    const raw = localStorage.getItem(localKey)
-    return raw ? { ...emptyProgress, ...JSON.parse(raw) } : emptyProgress
-  } catch {
-    return emptyProgress
-  }
+const localKey = 'chronos-unified-demo-v1'
+const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
+const localDemo = isPreview || import.meta.env.DEV
+function readDemo(): Campaign {
+  try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
 }
-
+const termButton: React.CSSProperties = { padding: '10px 14px', borderRadius: 10, border: '1px solid #7183b9', background: '#182b50', color: '#fff', fontWeight: 900 }
+type Session = { uid: string; anonymous: boolean; data: Campaign }
 const soundFiles = { chronos: '/sounds/chronos.mp3', adventure: '/sounds/adventure.mp3', correct: '/sounds/correct.mp3', wrong: '/sounds/wrong.mp3', unlock: '/sounds/unlock.mp3', victory: '/sounds/victory.mp3' }
 type MusicKind = 'chronos' | 'adventure'
 type EffectKind = 'correct' | 'wrong' | 'unlock' | 'victory'
@@ -93,13 +75,109 @@ function playSound(kind: EffectKind, volume = 0.9) {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('gate')
-  const [teacherOpen, setTeacherOpen] = useState(false)
-  const [progress, setProgress] = useState<PlayerProgress>(() => readLocal())
-  const [player, setPlayer] = useState(progress.player)
-  const [section, setSection] = useState(progress.section)
+  const [data,setData] = useState<Campaign>(() => localDemo ? readDemo() : blankCampaign())
+  const [session,setSession] = useState<Session|null>(null)
+  const [screen,setScreen] = useState<'gate'|'campaign'|'teacher'>('gate')
+  const [term,setTerm] = useState<Term>(1)
+  const [name,setName] = useState(data.player)
+  const [section,setSection] = useState(data.section)
+  const [email,setEmail] = useState('')
+  const [password,setPassword] = useState('')
+  const [school,setSchool] = useState(false)
+  const [busy,setBusy] = useState(!localDemo && configured)
+  const [saving,setSaving] = useState(false)
+  const [error,setError] = useState('')
+  const [dirty,setDirty] = useState(false)
+
+  const accept = (next: Session) => {
+    setSession(next); setData(next.data); setName(next.data.player); setSection(next.data.section)
+    setPassword(''); setEmail(''); setDirty(false); setError('')
+  }
+  useEffect(() => {
+    if (localDemo || !configured) return
+    let alive = true
+    resumeStudent().then(next => { if (alive && next) accept(next) }).catch(() => { if (alive) setError('Hindi mabasa ang cloud record. Suriin ang Firebase setup bago maglaro.') }).finally(() => { if (alive) setBusy(false) })
+    return () => { alive = false }
+  },[])
+  useEffect(() => {
+    if (!dirty || !data.player) return
+    if (localDemo) { localStorage.setItem(localKey,JSON.stringify(data)); setDirty(false); return }
+    if (!session || saving) return
+    setSaving(true); setDirty(false)
+    saveCampaign(session.uid,data).then(() => setError('')).catch(() => setError('Hindi na-save sa Firebase. Pindutin ang Retry Save bago umalis.')).finally(() => setSaving(false))
+  },[data,dirty,session,saving])
+
+  function updateProgress(change:(p:PlayerProgress)=>PlayerProgress) {
+    setData(old => {
+      const previous:PlayerProgress = { ...old.terms[term],player:old.player,section:old.section,role:old.role ?? undefined }
+      const next = change(previous)
+      return { ...old, player:next.player,section:next.section,role:old.role || next.role || null,
+        terms:{ ...old.terms,[term]:{ stars:next.stars,coins:next.coins,completed:next.completed,scores:next.scores } } }
+    })
+    setDirty(true)
+  }
+  async function enter(e:React.FormEvent) {
+    e.preventDefault()
+    if (busy || saving) return
+    setError('')
+    if (!localDemo && !configured) { setError('Firebase setup required.'); return }
+    if (!localDemo && (!session || school)) {
+      setBusy(true)
+      try { const next = await loginStudent(school ? email : undefined,school ? password : undefined); accept(next); setSchool(false)
+        if (next.data.player && next.data.section) setScreen('campaign')
+      } catch { setError('Hindi makapag-login o mabasa ang record. Suriin ang account at Firebase rules.') }
+      finally { setBusy(false) }
+      return
+    }
+    if (!name.trim() || !section) return
+    setData(old=>({...old,player:old.player || name.trim(),section:old.section || section}))
+    setDirty(true); setScreen('campaign')
+  }
+  async function exitStudent() {
+    if (saving || dirty) return
+    stopBackgroundMusic()
+    if (!localDemo) {
+      setBusy(true)
+      try { await logoutStudent(); setSession(null); setData(blankCampaign()); setName(''); setSection(''); setError('') }
+      catch { setError('Hindi makapag-logout. Subukan muli.') }
+      finally { setBusy(false) }
+    }
+    setScreen('gate')
+  }
+
+  if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
+  if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
+    <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
+    <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
+    {localDemo && <p style={{color:'#8ceab5'}}>Preview lamang • local demo data • walang student records sa Firebase.</p>}
+    <form onSubmit={enter}>
+      {!localDemo && (!session || school) ? <>
+        <label><input type="checkbox" checked={school} onChange={e=>setSchool(e.target.checked)} style={{width:'auto'}}/> Gumamit ng school-issued account</label>
+        {school && <><label>School account email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label></>}
+        <button className="primary" disabled={busy} type="submit">{busy?'Kumokonekta…':school?'STUDENT LOGIN':'MAGPATULOY SA DEVICE NA ITO'}</button>
+        <p className="hint">Ang device account ay para sa iisang browser. Gumamit ng school-issued account upang ma-access sa ibang device.</p>
+      </> : <>
+        <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} maxLength={100} readOnly={!!data.player} required/></label>
+        <label>Seksyon<select value={section} disabled={!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
+        <button className="primary" disabled={busy||saving} type="submit">IPAGPATULOY ANG PAGLALAKBAY →</button>
+      </>}
+    </form>
+    {session && <button style={{...termButton,marginTop:12}} disabled={busy||saving||dirty} onClick={exitStudent}>Logout / ibang student account</button>}
+    <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER LOGIN / PREVIEW</button>
+    {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
+  </section></main>
+  const progress:PlayerProgress = {...data.terms[term],player:data.player,section:data.section,role:data.role ?? undefined}
+  return <CampaignGame key={term} term={term} switchTerm={setTerm} progress={progress} setProgress={updateProgress}
+    cloud={localDemo?'local':error?'error':saving||dirty?'connecting':'cloud'}
+    totalStars={data.terms[1].stars+data.terms[2].stars} totalCoins={data.terms[1].coins+data.terms[2].coins}
+    totalCompleted={data.terms[1].completed.length+data.terms[2].completed.length}
+    onExit={()=>{stopBackgroundMusic();setScreen('gate')}} />
+}
+
+function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,totalCoins,totalCompleted,onExit}: {term:Term;switchTerm:(term:Term)=>void;progress:PlayerProgress;setProgress:(change:(p:PlayerProgress)=>PlayerProgress)=>void;cloud:string;totalStars:number;totalCoins:number;totalCompleted:number;onExit:()=>void}) {
+  const levels = campaigns[term]
+  const [screen,setScreen] = useState<Screen>('map')
   const [active, setActive] = useState(0)
-  const [cloud, setCloud] = useState<'connecting' | 'cloud' | 'local'>('connecting')
   const [question, setQuestion] = useState(0)
   const [score, setScore] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
@@ -114,64 +192,24 @@ export default function App() {
   const activeRole = roles.find(role => role.id === progress.role)
 
   const current = levels[active]
-  const unlocked = Math.min(10, Math.max(1, progress.completed.length + 1))
-  const totalPossible = levels.length * 3
-
-  useEffect(() => {
-    let alive = true
-    async function start() {
-      if (!firebaseConfigured) { setCloud('local'); return }
-      try {
-        const { connectCloud, loadCloudProgress } = await import('./firebase')
-        await connectCloud()
-        const remote = await loadCloudProgress()
-        if (alive && remote) {
-          setProgress(remote)
-          setPlayer(remote.player)
-          setSection(remote.section)
-        }
-        if (alive) setCloud('cloud')
-      } catch {
-        if (alive) setCloud('local')
-      }
-    }
-    start()
-    return () => { alive = false }
-  }, [])
-
-  useEffect(() => {
-    localStorage.setItem(localKey, JSON.stringify(progress))
-    if (cloud === 'cloud') {
-      import('./firebase')
-        .then(({ saveCloudProgress }) => saveCloudProgress(progress))
-        .catch(() => setCloud('local'))
-    }
-  }, [progress, cloud])
-
+  const unlocked = Math.min(levels.length, Math.max(1, progress.completed.length + 1))
   const rank = useMemo(() => {
-    if (progress.completed.length === 10) return 'Chronos Master'
-    if (progress.completed.length >= 7) return 'Time Guardian'
-    if (progress.completed.length >= 4) return 'History Keeper'
+    if (totalCompleted === 19) return 'Chronos Master'
+    if (totalCompleted >= 12) return 'Time Guardian'
+    if (totalCompleted >= 6) return 'History Keeper'
     return 'Chronos Cadet'
-  }, [progress.completed.length])
+  }, [totalCompleted])
 
   const go = (next: Screen) => setScreen(next)
 
   useEffect(() => {
-    if (muted || screen === 'gate' || teacherOpen) {
+    if (muted || screen === 'gate') {
       stopBackgroundMusic()
       return
     }
     startBackgroundMusic(screen === 'map' ? 'chronos' : 'adventure')
-  }, [muted, screen, teacherOpen])
-
-  function enterGame(e: React.FormEvent) {
-    e.preventDefault()
-    if (!player.trim() || !section) return
-    setProgress(p => ({ ...p, player: player.trim(), section }))
-    if (!muted) startBackgroundMusic('chronos')
-    go('map')
-  }
+    return () => stopBackgroundMusic()
+  }, [muted, screen])
 
   function openLevel(index: number) {
     if (index + 1 > unlocked) return
@@ -242,7 +280,7 @@ export default function App() {
   }
 
   function finishLevel() {
-    const finalScore = score + (picked === current.questions[question].answer ? 0 : 0)
+    const finalScore = score
     const passed = finalScore >= 3
     if (passed) {
       if (!muted) { playSound('unlock'); setTimeout(() => playSound('victory', 0.45), 350) }
@@ -256,6 +294,8 @@ export default function App() {
           scores: { ...p.scores, [current.week]: Math.max(p.scores[current.week] || 0, finalScore) },
         }
       })
+    } else {
+      setProgress(p=>({...p,scores:{...p.scores,[current.week]:Math.max(p.scores[current.week]||0,finalScore)}}))
     }
     go('result')
   }
@@ -274,47 +314,18 @@ export default function App() {
     }
   }
 
-  function resetProgress() {
-    if (!confirm('I-reset ang role, stars, coins, at natapos na linggo?')) return
-    const fresh = { ...emptyProgress, player: progress.player, section: progress.section }
-    setProgress(fresh)
-    go('map')
-  }
-
-  if (teacherOpen) return <TeacherAccess onExit={() => setTeacherOpen(false)} />
-
-  if (screen === 'gate') return (
-    <main className="gate">
-      <div className="starscape" />
-      <section className="gate-card">
-        <div className="crest">⌛</div>
-        <p className="eyebrow">ARALING PANLIPUNAN 8 • UNANG TERMINO</p>
-        <h1>CHRONOS<br/><span>CITADEL</span></h1>
-        <p className="intro">Buksan ang sampung tarangkahan ng kasaysayan. Sagutan ang mga hamon, tipunin ang Chrono Stars, at iligtas ang daloy ng panahon!</p>
-        <form onSubmit={enterGame}>
-          <label>Pangalan ng Manlalakbay<input value={player} onChange={e => setPlayer(e.target.value)} placeholder="Ilagay ang pangalan" autoFocus /></label>
-          <label>Seksyon<select value={section} onChange={e => setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item => <option value={item} key={item}>{item}</option>)}</select></label>
-          <button className="primary" type="submit">{progress.player ? 'IPAGPATULOY ANG LARO' : 'SIMULAN ANG PAGLALAKBAY'} <b>→</b></button>
-        </form>
-        <a href={termLink(term2Url, progress.role)} style={{ display: 'block', marginTop: 20, color: '#ffd85a', fontWeight: 900 }}>MAGPATULOY SA TERM 2 →</a>
-        <button type="button" onClick={() => setTeacherOpen(true)} style={{ marginTop: 22, border: '1px solid #7183b9', color: '#f4f7ff', background: '#142247', padding: '12px 18px', borderRadius: 12, fontWeight: 900, width: '100%' }}>🔑 TEACHER LOGIN / PREVIEW</button>
-        <div className="save-note"><i className={cloud} /> {cloud === 'cloud' ? 'Cloud save ay aktibo' : cloud === 'connecting' ? 'Kinokonekta ang save…' : 'Auto-save sa device ay aktibo'}</div>
-      </section>
-    </main>
-  )
-
   return (
     <main className="app-shell">
       <header className="topbar">
         <button className="brand" onClick={() => go('map')}><span>⌛</span><b>CHRONOS CITADEL</b></button>
         <div className="stats">
-          <span title="Chrono Stars">⭐ {progress.stars}/{totalPossible}</span>
-          <span title="Chrono Coins">🪙 {progress.coins}</span>
+          <span title="Total Chrono Stars">⭐ {totalStars}/57</span>
+          <span title="Total Chrono Coins">🪙 {totalCoins}</span>
           <button className="sound" onClick={() => setMuted(m => !m)} aria-label="Toggle sound">{muted ? '🔇' : '🔊'}</button>
         </div>
       </header>
 
-      {screen === 'map' && <WorldMap progress={progress} unlocked={unlocked} rank={rank} openLevel={openLevel} reset={resetProgress} cloud={cloud} />}
+      {screen === 'map' && <WorldMap term={term} switchTerm={switchTerm} progress={progress} unlocked={unlocked} rank={rank} openLevel={openLevel} onExit={onExit} cloud={cloud} />}
       {screen === 'level' && <LevelBrief level={current} viewed={lessonViewed} onView={() => setLessonViewed(true)} onOrder={startMission} onBack={() => go('map')} />}
       {screen === 'role' && <RoleSelect onSelect={chooseRole} onBack={() => go('level')} />}
       {screen === 'order' && <MiniMission level={current} picks={orderPicks} choose={chooseOrder} onBack={() => go('level')} onComplete={startQuiz} muted={muted} />}
@@ -324,28 +335,6 @@ export default function App() {
   )
 }
 
-const teacherUidList = String(import.meta.env.VITE_TEACHER_UIDS || '').split(',').map(uid => uid.trim()).filter(Boolean)
-
-async function signInTeacher(email: string, password: string): Promise<() => Promise<void>> {
-  if (!teacherUidList.length) throw new Error('Teacher account is not configured.')
-  const { initializeApp, getApps } = await import('firebase/app')
-  const { getAuth, setPersistence, inMemoryPersistence, signInWithEmailAndPassword, signOut } = await import('firebase/auth')
-  const app = getApps().find(item => item.name === 'chronos-teacher') ?? initializeApp({
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  }, 'chronos-teacher')
-  const auth = getAuth(app)
-  await setPersistence(auth, inMemoryPersistence)
-  const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
-  if (!teacherUidList.includes(credential.user.uid)) {
-    await signOut(auth)
-    throw new Error('Not an approved teacher account.')
-  }
-  return () => signOut(auth)
-}
-
 function TeacherAccess({ onExit }: { onExit: () => void }) {
   const [authorized, setAuthorized] = useState(false)
   const [email, setEmail] = useState('')
@@ -353,39 +342,51 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [logout, setLogout] = useState<(() => Promise<void>) | null>(null)
+  const [readStudents,setReadStudents] = useState<(()=>Promise<StudentRow[]>)|null>(null)
+  const [term,setTerm] = useState<Term>(1)
+  const [monitor,setMonitor] = useState(false)
   const login = async (event: React.FormEvent) => {
     event.preventDefault()
     if (busy) return
     setBusy(true); setError('')
     try {
-      const endSession = await signInTeacher(email, password)
-      setLogout(() => endSession); setPassword(''); setAuthorized(true)
+      if (localDemo) throw new Error('Demo only')
+      const teacher = await loginTeacher(email,password)
+      setLogout(() => teacher.logout); setReadStudents(()=>teacher.students); setPassword(''); setAuthorized(true)
     } catch {
       setError('Hindi makapag-login. Tiyaking tama ang credentials at naka-configure ang approved teacher account.')
     } finally { setBusy(false) }
   }
-  if (authorized) return <TeacherDashboard onExit={async () => {
+  const endSession = async () => {
     if (logout) { try { await logout() } catch { /* discard local teacher view */ } }
     setAuthorized(false); onExit()
-  }} />
+  }
+  if (authorized) return <main className="app-shell">
+    <nav aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
+      {[1,2].map(n=><button key={n} style={{...termButton,background:!monitor&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false)}}>TERM {n}</button>)}
+      <button style={termButton} onClick={()=>setMonitor(true)}>Student Monitoring</button><button style={termButton} onClick={endSession}>Logout</button>
+    </nav>
+    {monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
+  </main>
   return <main className="gate"><section className="gate-card">
     <p className="eyebrow">CHRONOS CITADEL • TEACHER ACCESS</p><h2 style={{ fontSize: '2rem', margin: '0 0 12px' }}>Teacher Login</h2>
     <p className="intro">Suriin ang lahat ng comic lessons, mini-games at Boss Battles nang walang student rewards o pagbabago sa progress.</p>
     <form onSubmit={login}>
       <label>Teacher email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      <button className="primary" disabled={busy || !teacherUidList.length} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
+      <button className="primary" disabled={busy || localDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
     </form>
-    {!teacherUidList.length && <p className="hint">Hindi pa naka-configure ang approved teacher account.</p>}
+    {localDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
     {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
-    {isPreview && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
+    {localDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
     <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
   </section></main>
 }
 
 type TeacherView = 'overview' | 'comic' | 'mini' | 'quiz' | 'answers'
 
-function TeacherDashboard({ onExit }: { onExit: () => void }) {
+function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
+  const levels = campaigns[term]
   const [index, setIndex] = useState(0)
   const [view, setView] = useState<TeacherView>('overview')
   const [miniPicks, setMiniPicks] = useState<string[]>([])
@@ -406,14 +407,14 @@ function TeacherDashboard({ onExit }: { onExit: () => void }) {
   ]
   const control = (active: boolean): React.CSSProperties => ({ border: '1px solid ' + (active ? '#ffd85a' : '#52689d'), borderRadius: 10, padding: '10px 14px', color: active ? '#111936' : '#f8fbff', background: active ? '#ffd85a' : '#16234b', fontWeight: 900 })
   return <main className="app-shell">
-    <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS • TERM 1</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
+    <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS • TERM {term}</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
     <div className="map-page" style={{ paddingBottom: 30 }}>
-      <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard — Term 1</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p><p><a href={term2Url} style={{ color: '#ffd85a', fontWeight: 900 }}>Term 2 →</a></p></div></section>
+      <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard — Term {term}</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p></div></section>
       <section style={{ marginTop: 20, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }} aria-label="Pumili ng linggo">
-        {levels.map((item, i) => <button type="button" key={item.week} aria-pressed={index === i} onClick={() => { setIndex(i); open('overview') }} style={{ ...control(index === i), textAlign: 'left' }}> {item.icon} Linggo {item.week}<small style={{ display: 'block', marginTop: 5 }}>{item.realm}</small></button>)}
+        {levels.map((item, i) => <button type="button" key={item.week} aria-pressed={index === i} onClick={() => { setIndex(i); open('overview') }} style={{ ...control(index === i), textAlign: 'left' }}> {item.icon} Linggo {weekLabel(item)}<small style={{ display: 'block', marginTop: 5 }}>{item.realm}</small></button>)}
       </section>
       <section style={{ marginTop: 26, padding: 20, borderRadius: 18, background: '#111d3c', border: '1px solid #52689d' }}>
-        <p className="eyebrow">LINGGO {level.week}</p><h2 style={{ marginTop: 0 }}>{level.title}</h2>
+        <p className="eyebrow">LINGGO {weekLabel(level)}</p><h2 style={{ marginTop: 0 }}>{level.title}</h2>
         <nav aria-label="Teacher preview activities" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{tabs.map(tab => <button type="button" key={tab.id} aria-pressed={view === tab.id} style={control(view === tab.id)} onClick={() => open(tab.id)}>{tab.label}</button>)}</nav>
         {view === 'overview' && <p className="hint">{level.subtitle} — Piliin ang comic, mini-game, Boss Battle o answer key sa itaas. Hindi kailangang kumpletuhin ang ibang activity.</p>}
         {view === 'comic' && <img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} style={{ display: 'block', width: '100%', marginTop: 16, borderRadius: 10 }} />}
@@ -447,8 +448,42 @@ function TeacherDashboard({ onExit }: { onExit: () => void }) {
   </main>
 }
 
+function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)|null}) {
+  const [rows,setRows] = useState<StudentRow[]>([])
+  const [busy,setBusy] = useState(false)
+  const [error,setError] = useState('')
+  const [section,setSection] = useState('')
+  const [search,setSearch] = useState('')
+  async function refresh() {
+    if(!readStudents) return
+    setBusy(true); setError('')
+    try { setRows(await readStudents()) } catch { setError('Hindi mabasa ang records. Suriin ang teacher access at Firestore rules.') } finally { setBusy(false) }
+  }
+  useEffect(()=>{void refresh()},[readStudents])
+  const filtered = rows.filter(r=>(!section||r.section===section)&&r.player.toLowerCase().includes(search.toLowerCase()))
+  const completed = filtered.reduce((n,r)=>n+r.terms[1].completed.length+r.terms[2].completed.length,0)
+  function exportReport() {
+    // Neutralize spreadsheet formula prefixes from untrusted names.
+    const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'function RoleSelect(").replaceAll('"','""')+'"'
+    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Stars','Coins'],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins])]
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    const a=document.createElement('a');a.href=url;a.download='chronos-formative-progress.csv';a.click();URL.revokeObjectURL(url)
+  }
+  return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">FORMATIVE LEARNING ANALYTICS</p><h2>Student Monitoring</h2><p>Hindi ito academic grades.</p></div></div>
+  {!readStudents?<p className="hint">Demo mode: walang totoong student records. Mag-login gamit ang approved Firebase teacher account sa production.</p>:<>
+    <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'20px 0'}}>
+      <select value={section} onChange={e=>setSection(e.target.value)} style={termButton}><option value="">All sections</option>{[...new Set(rows.map(r=>r.section))].sort().map(item=><option key={item}>{item}</option>)}</select>
+      <input placeholder="Search student" value={search} onChange={e=>setSearch(e.target.value)} style={termButton}/>
+      <button style={termButton} disabled={busy} onClick={refresh}>Refresh</button><button style={termButton} disabled={!filtered.length||busy} onClick={exportReport}>Export CSV</button>
+    </div><p>{busy?'Loading…':filtered.length+' student accounts'} · {filtered.length?Math.round(completed/(filtered.length*19)*100):0}% gates completed</p>
+    {error&&<p role="alert" style={{color:'#ffb2b9'}}>{error}</p>}
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Stars','Coins'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
+    {!busy&&!filtered.length&&<p className="hint">Wala pang records sa napiling filter.</p>}
+  </>}</section>
+}
+
 function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBack: () => void }) {
-  const [selected, setSelected] = useState<RoleId | null>(incomingRole ?? null)
+  const [selected, setSelected] = useState<RoleId | null>(null)
   return <div className="challenge-page">
     <button className="back" onClick={onBack}>← Bumalik sa Comic Lesson</button>
     <p className="eyebrow">CHRONOS GUILD • CHARACTER SELECTION</p>
@@ -470,14 +505,19 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
   </div>
 }
 
-function WorldMap({ progress, unlocked, rank, openLevel, reset, cloud }: { progress: PlayerProgress; unlocked: number; rank: string; openLevel: (i: number) => void; reset: () => void; cloud: string }) {
+function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,cloud }: { term:Term;switchTerm:(term:Term)=>void;progress:PlayerProgress;unlocked:number;rank:string;openLevel:(i:number)=>void;onExit:()=>void;cloud:string }) {
+  const levels = campaigns[term]
   const role = roles.find(item => item.id === progress.role)
   return <div className="map-page">
     <section className="hero-panel">
-      <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa ng Sampung Tarangkahan</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
-      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/10 tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
+      <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa — Term {term}</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
+      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/{levels.length} tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
-    <div style={{ marginTop: 18, textAlign: 'right' }}><a href={termLink(term2Url, progress.role)} style={{ color: '#ffd85a', fontWeight: 900 }}>MAGPATULOY SA TERM 2 →</a></div>
+    <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginTop:18 }}>
+      {[1,2].map(n=><button key={n} type="button" aria-pressed={term===n} onClick={()=>switchTerm(n as Term)} style={{...termButton,background:term===n?'#83631c':'#182b50'}}>TERM {n}</button>)}
+      <button type="button" disabled style={{...termButton,opacity:.5}}>TERM 3 • Coming soon</button>
+      <span style={{alignSelf:'center'}}>Term stars: {progress.stars}/{levels.length*3} · Coins: {progress.coins}</span>
+    </div>
     <section className="map-path" aria-label="Mga linggo">
       {levels.map((level, index) => {
         const done = progress.completed.includes(level.week)
@@ -485,11 +525,11 @@ function WorldMap({ progress, unlocked, rank, openLevel, reset, cloud }: { progr
         return <button key={level.week} className={`level-node ${done ? 'done' : ''} ${locked ? 'locked' : ''}`} style={{'--level-color': level.color} as React.CSSProperties} onClick={() => openLevel(index)} disabled={locked}>
           <span className="node-line" />
           <span className="node-orb">{locked ? '🔒' : done ? '✓' : level.icon}</span>
-          <span className="node-copy"><small>LINGGO {level.week}</small><b>{level.realm}</b><em>{done ? `⭐ ${progress.scores[level.week] || 0}/5 • Natapos` : locked ? 'Tapusin muna ang naunang linggo' : 'Bukas na ang tarangkahan'}</em></span>
+          <span className="node-copy"><small>LINGGO {weekLabel(level)}</small><b>{level.realm}</b><em>{done ? `⭐ ${progress.scores[level.week] || 0}/5 • Natapos` : locked ? 'Tapusin muna ang naunang linggo' : 'Bukas na ang tarangkahan'}</em></span>
         </button>
       })}
     </section>
-    <footer><span><i className={cloud} /> {cloud === 'cloud' ? 'Naka-save sa cloud' : 'Naka-save sa device'}</span><button onClick={reset}>I-reset ang progress</button></footer>
+    <footer><span><i className={cloud} /> {cloud === 'cloud' ? 'Naka-save sa cloud' : cloud === 'error' ? 'Save error — bumalik sa login upang mag-retry' : cloud === 'connecting' ? 'Nagse-save…' : 'Demo: naka-save sa device'}</span><button onClick={onExit}>Bumalik sa Login / Teacher Access</button></footer>
   </div>
 }
 
@@ -499,7 +539,7 @@ function LevelBrief({ level, viewed, onView, onOrder, onBack }: { level: Level; 
   return <div className="mission-page">
     <button className="back" onClick={onBack}>← Bumalik sa Mapa</button>
     <section className="level-banner" style={{'--level-color': level.color} as React.CSSProperties}>
-      <div><p className="eyebrow">LINGGO {level.week} • {level.realm}</p><h2>{level.title}</h2><p>{level.subtitle}</p></div><div className="big-icon">{level.icon}</div>
+      <div><p className="eyebrow">LINGGO {weekLabel(level)} • {level.realm}</p><h2>{level.title}</h2><p>{level.subtitle}</p></div><div className="big-icon">{level.icon}</div>
     </section>
     <section className="mission-grid">
       <article className={viewed ? 'mission complete' : 'mission'}><span>01</span><h3>Suri-Aral</h3><p>Basahin at siyasatin ang comic lesson bago tumuloy sa hamon.</p><button onClick={openComic}>Buksan ang Comic</button></article>
@@ -564,7 +604,7 @@ function FactMission({ level, facts, onBack, onComplete, muted }: { level: Level
 function Quiz({ level, number, score, picked, select, next, role, usedPower, activatePower, hiddenChoice, powerNote, reviewOpen, closeReview }: { level: Level; number: number; score: number; picked: number | null; select: (i: number) => void; next: () => void; role?: PlayerRole; usedPower: boolean; activatePower: () => void; hiddenChoice: number | null; powerNote: string; reviewOpen: boolean; closeReview: () => void }) {
   const q = level.questions[number]
   return <div className="quiz-page">
-    <div className="quiz-head"><span>BOSS BATTLE • LINGGO {level.week}</span><b>{number + 1} / {level.questions.length}</b></div>
+    <div className="quiz-head"><span>BOSS BATTLE • LINGGO {weekLabel(level)}</span><b>{number + 1} / {level.questions.length}</b></div>
     <div className="progress-bar"><i style={{width: `${((number + 1) / level.questions.length) * 100}%`, background: level.color}} /></div>
     {role && <section style={{ margin: '16px 0', padding: 16, borderRadius: 14, background: '#121f43', border: '1px solid ' + role.color }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
@@ -588,7 +628,7 @@ function Quiz({ level, number, score, picked, select, next, role, usedPower, act
 function Result({ level, score, complete, onMap, retry }: { level: Level; score: number; complete: boolean; onMap: () => void; retry: () => void }) {
   const stars = Math.min(3, Math.max(0, score - 2))
   return <div className="result-page"><section className={complete ? 'result-card victory' : 'result-card'}>
-    <div className="result-icon">{complete ? '🏆' : '⏳'}</div><p className="eyebrow">LINGGO {level.week} • RESULTA</p><h2>{complete ? 'Nabuksan ang Tarangkahan!' : 'Kulang pa ang Chrono Energy'}</h2>
+    <div className="result-icon">{complete ? '🏆' : '⏳'}</div><p className="eyebrow">LINGGO {weekLabel(level)} • RESULTA</p><h2>{complete ? 'Nabuksan ang Tarangkahan!' : 'Kulang pa ang Chrono Energy'}</h2>
     <div className="stars">{[0,1,2].map(i => <span className={i < stars ? 'earned' : ''} key={i}>★</span>)}</div><strong>{score} / 5</strong>
     <p>{complete ? 'Mahusay! Napanatili mo ang daloy ng kasaysayan at nabuksan ang susunod na linggo.' : 'Kailangan ng hindi bababa sa 3 tamang sagot. Balikan ang comic at subukan muli.'}</p>
     <div className="result-actions"><button onClick={retry}>Subukan Muli</button><button className="primary" onClick={onMap}>Bumalik sa Mapa</button></div>
