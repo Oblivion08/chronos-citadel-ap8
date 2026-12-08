@@ -83,7 +83,7 @@ export default function App() {
   const [section,setSection] = useState(data.section)
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
-  const [school,setSchool] = useState(false)
+  const [school,setSchool] = useState(true)
   const [busy,setBusy] = useState(!localDemo && configured)
   const [saving,setSaving] = useState(false)
   const [error,setError] = useState('')
@@ -91,7 +91,7 @@ export default function App() {
 
   const accept = (next: Session) => {
     setSession(next); setData(next.data); setName(next.data.player); setSection(next.data.section)
-    setPassword(''); setEmail(''); setDirty(false); setError('')
+    setPassword(''); setEmail(''); setSchool(false); setDirty(false); setError('')
   }
   useEffect(() => {
     if (localDemo || !configured) return
@@ -101,11 +101,18 @@ export default function App() {
   },[])
   useEffect(() => {
     if (!dirty || !data.player) return
-    if (localDemo) { localStorage.setItem(localKey,JSON.stringify(data)); setDirty(false); return }
+    if (localDemo) { try { localStorage.setItem(localKey,JSON.stringify(data)); setError('') } catch { setError('Hindi ma-save ang demo sa device.') } setDirty(false); return }
     if (!session || saving) return
     setSaving(true); setDirty(false)
     saveCampaign(session.uid,data).then(() => setError('')).catch(() => setError('Hindi na-save sa Firebase. Pindutin ang Retry Save bago umalis.')).finally(() => setSaving(false))
   },[data,dirty,session,saving])
+
+  useEffect(() => {
+    if (localDemo || !session || (!dirty && !saving && !error)) return
+    const warn = (event:BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload',warn)
+    return () => window.removeEventListener('beforeunload',warn)
+  },[dirty,saving,error,session])
 
   function updateProgress(change:(p:PlayerProgress)=>PlayerProgress) {
     setData(old => {
@@ -134,11 +141,12 @@ export default function App() {
     setDirty(true); setScreen('campaign')
   }
   async function exitStudent() {
-    if (saving || dirty) return
+    if (saving || dirty || error) return
+    if (session?.anonymous && !window.confirm('Device-only account: kapag nag-logout ka, maaaring hindi na mabawi ang account na ito. Huwag mag-logout kung nais mong ipagpatuloy ang dating progress. Magpatuloy?')) return
     stopBackgroundMusic()
     if (!localDemo) {
       setBusy(true)
-      try { await logoutStudent(); setSession(null); setData(blankCampaign()); setName(''); setSection(''); setError('') }
+      try { await logoutStudent(); setSession(null); setData(blankCampaign()); setName(''); setSection(''); setSchool(true); setError('') }
       catch { setError('Hindi makapag-logout. Subukan muli.') }
       finally { setBusy(false) }
     }
@@ -155,14 +163,14 @@ export default function App() {
         <label><input type="checkbox" checked={school} onChange={e=>setSchool(e.target.checked)} style={{width:'auto'}}/> Gumamit ng school-issued account</label>
         {school && <><label>School account email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label></>}
         <button className="primary" disabled={busy} type="submit">{busy?'Kumokonekta…':school?'STUDENT LOGIN':'MAGPATULOY SA DEVICE NA ITO'}</button>
-        <p className="hint">Ang device account ay para sa iisang browser. Gumamit ng school-issued account upang ma-access sa ibang device.</p>
+        <p className="hint">Inirerekomenda ang school-issued account upang ma-access sa ibang device. Ang device-only account ay hindi para sa shared computer; maaaring hindi na mabawi kapag nag-logout.</p>
       </> : <>
         <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} maxLength={100} readOnly={!!data.player} required/></label>
         <label>Seksyon<select value={section} disabled={!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
         <button className="primary" disabled={busy||saving} type="submit">IPAGPATULOY ANG PAGLALAKBAY →</button>
       </>}
     </form>
-    {session && <button style={{...termButton,marginTop:12}} disabled={busy||saving||dirty} onClick={exitStudent}>Logout / ibang student account</button>}
+    {session && <button style={{...termButton,marginTop:12}} disabled={busy||saving||dirty||!!error} onClick={exitStudent}>Logout / ibang student account</button>}
     <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER LOGIN / PREVIEW</button>
     {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
   </section></main>
@@ -419,6 +427,8 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
         {view === 'overview' && <p className="hint">{level.subtitle} — Piliin ang comic, mini-game, Boss Battle o answer key sa itaas. Hindi kailangang kumpletuhin ang ibang activity.</p>}
         {view === 'comic' && <img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} style={{ display: 'block', width: '100%', marginTop: 16, borderRadius: 10 }} />}
         {view === 'answers' && <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
+          <h3>Mini-game — Gabay sa Sagot</h3>
+          {level.miniGame === 'match' && level.matchPairs ? <ul>{level.matchPairs.map(pair=><li key={pair.left}>{pair.left} — {pair.right}</li>)}</ul> : level.miniGame === 'scramble' && level.scramble ? <p>{level.scramble.clue} — <b>{level.scramble.answer}</b></p> : level.miniGame === 'fact' && level.facts ? <ul>{level.facts.map(fact=><li key={fact.statement}>{fact.statement} — <b>{fact.answer?'FACT':'BLUFF'}</b></li>)}</ul> : <ol>{level.orderItems.map(item=><li key={item}>{item}</li>)}</ol>}
           <h3>Boss Battle — Mga Sagot at Paliwanag</h3>
           {level.questions.map((q, i) => <article key={i} style={{ padding: 16, border: '1px solid #52689d', borderRadius: 12, background: '#0b1530' }}>
             <strong>{i + 1}. {q.prompt}</strong>
@@ -462,14 +472,18 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
   useEffect(()=>{void refresh()},[readStudents])
   const filtered = rows.filter(r=>(!section||r.section===section)&&r.player.toLowerCase().includes(search.toLowerCase()))
   const completed = filtered.reduce((n,r)=>n+r.terms[1].completed.length+r.terms[2].completed.length,0)
+  function bestAccuracy(r:StudentRow) {
+    const scores = [...Object.values(r.terms[1].scores),...Object.values(r.terms[2].scores)]
+    return scores.length ? Math.round(scores.reduce((sum,n)=>sum+n,0)/(scores.length*5)*100)+'%' : '—'
+  }
   function exportReport() {
     // Neutralize spreadsheet formula prefixes from untrusted names.
     const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'function RoleSelect(").replaceAll('"','""')+'"'
-    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Stars','Coins'],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins])]
+    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Stars','Coins','Best-score accuracy',...Array.from({length:10},(_,i)=>'T1 Week '+(i+1)),...['1','2','3','4','5','6–7','8','9','10'].map(w=>'T2 Week '+w)],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins,bestAccuracy(r),...Array.from({length:10},(_,i)=>r.terms[1].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[2].scores[i+1]??'')])]
     const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
     const a=document.createElement('a');a.href=url;a.download='chronos-formative-progress.csv';a.click();URL.revokeObjectURL(url)
   }
-  return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">FORMATIVE LEARNING ANALYTICS</p><h2>Student Monitoring</h2><p>Hindi ito academic grades.</p></div></div>
+  return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">FORMATIVE LEARNING ANALYTICS</p><h2>Student Monitoring</h2><p>Hindi ito academic grades. Best-score accuracy ay batay sa pinakamataas na score sa bawat nasubukang gate, kasama ang paggamit ng powers.</p></div></div>
   {!readStudents?<p className="hint">Demo mode: walang totoong student records. Mag-login gamit ang approved Firebase teacher account sa production.</p>:<>
     <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'20px 0'}}>
       <select value={section} onChange={e=>setSection(e.target.value)} style={termButton}><option value="">All sections</option>{[...new Set(rows.map(r=>r.section))].sort().map(item=><option key={item}>{item}</option>)}</select>
@@ -477,7 +491,7 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
       <button style={termButton} disabled={busy} onClick={refresh}>Refresh</button><button style={termButton} disabled={!filtered.length||busy} onClick={exportReport}>Export CSV</button>
     </div><p>{busy?'Loading…':filtered.length+' student accounts'} · {filtered.length?Math.round(completed/(filtered.length*19)*100):0}% gates completed</p>
     {error&&<p role="alert" style={{color:'#ffb2b9'}}>{error}</p>}
-    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Stars','Coins'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Stars','Coins','Best-score accuracy'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins,bestAccuracy(r)].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
     {!busy&&!filtered.length&&<p className="hint">Wala pang records sa napiling filter.</p>}
   </>}</section>
 }
