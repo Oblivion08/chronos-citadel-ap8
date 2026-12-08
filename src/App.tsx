@@ -18,6 +18,13 @@ const emptyProgress: PlayerProgress = {
 }
 
 const localKey = 'chronos-citadel-ap8-progress-v1'
+const term2Url = 'https://chronos-citadel-term2-ap8.vercel.app/'
+const incomingRole = roles.find(item => item.id === new URLSearchParams(window.location.search).get('role'))?.id
+function termLink(url: string, role?: RoleId) {
+  const target = new URL(url)
+  if (role) target.searchParams.set('role', role)
+  return target.toString()
+}
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
 // Keep Vercel branch previews from writing to the live classroom database.
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' ||
@@ -289,6 +296,7 @@ export default function App() {
           <label>Seksyon<select value={section} onChange={e => setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item => <option value={item} key={item}>{item}</option>)}</select></label>
           <button className="primary" type="submit">{progress.player ? 'IPAGPATULOY ANG LARO' : 'SIMULAN ANG PAGLALAKBAY'} <b>→</b></button>
         </form>
+        <a href={termLink(term2Url, progress.role)} style={{ display: 'block', marginTop: 20, color: '#ffd85a', fontWeight: 900 }}>MAGPATULOY SA TERM 2 →</a>
         <button type="button" onClick={() => setTeacherOpen(true)} style={{ marginTop: 22, border: '1px solid #7183b9', color: '#f4f7ff', background: '#142247', padding: '12px 18px', borderRadius: 12, fontWeight: 900, width: '100%' }}>🔑 TEACHER LOGIN / PREVIEW</button>
         <div className="save-note"><i className={cloud} /> {cloud === 'cloud' ? 'Cloud save ay aktibo' : cloud === 'connecting' ? 'Kinokonekta ang save…' : 'Auto-save sa device ay aktibo'}</div>
       </section>
@@ -398,9 +406,9 @@ function TeacherDashboard({ onExit }: { onExit: () => void }) {
   ]
   const control = (active: boolean): React.CSSProperties => ({ border: '1px solid ' + (active ? '#ffd85a' : '#52689d'), borderRadius: 10, padding: '10px 14px', color: active ? '#111936' : '#f8fbff', background: active ? '#ffd85a' : '#16234b', fontWeight: 900 })
   return <main className="app-shell">
-    <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
+    <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS • TERM 1</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
     <div className="map-page" style={{ paddingBottom: 30 }}>
-      <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p></div></section>
+      <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard — Term 1</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p><p><a href={term2Url} style={{ color: '#ffd85a', fontWeight: 900 }}>Term 2 →</a></p></div></section>
       <section style={{ marginTop: 20, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }} aria-label="Pumili ng linggo">
         {levels.map((item, i) => <button type="button" key={item.week} aria-pressed={index === i} onClick={() => { setIndex(i); open('overview') }} style={{ ...control(index === i), textAlign: 'left' }}> {item.icon} Linggo {item.week}<small style={{ display: 'block', marginTop: 5 }}>{item.realm}</small></button>)}
       </section>
@@ -440,7 +448,7 @@ function TeacherDashboard({ onExit }: { onExit: () => void }) {
 }
 
 function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBack: () => void }) {
-  const [selected, setSelected] = useState<RoleId | null>(null)
+  const [selected, setSelected] = useState<RoleId | null>(incomingRole ?? null)
   return <div className="challenge-page">
     <button className="back" onClick={onBack}>← Bumalik sa Comic Lesson</button>
     <p className="eyebrow">CHRONOS GUILD • CHARACTER SELECTION</p>
@@ -469,6 +477,7 @@ function WorldMap({ progress, unlocked, rank, openLevel, reset, cloud }: { progr
       <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa ng Sampung Tarangkahan</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
       <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/10 tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
+    <div style={{ marginTop: 18, textAlign: 'right' }}><a href={termLink(term2Url, progress.role)} style={{ color: '#ffd85a', fontWeight: 900 }}>MAGPATULOY SA TERM 2 →</a></div>
     <section className="map-path" aria-label="Mga linggo">
       {levels.map((level, index) => {
         const done = progress.completed.includes(level.week)
