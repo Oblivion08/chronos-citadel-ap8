@@ -21,6 +21,9 @@ const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9
 const localKey = 'chronos-unified-demo-v1'
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
 const localDemo = isPreview || import.meta.env.DEV
+// Explicit opt-in for read-only teacher authentication testing. Student preview always remains local.
+const teacherAuthTest = isPreview && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const teacherDemo = localDemo && !teacherAuthTest
 function readDemo(): Campaign {
   try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
 }
@@ -358,7 +361,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     if (busy) return
     setBusy(true); setError('')
     try {
-      if (localDemo) throw new Error('Demo only')
+      if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
       setLogout(() => teacher.logout); setReadStudents(()=>teacher.students); setPassword(''); setAuthorized(true)
     } catch {
@@ -382,11 +385,12 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     <form onSubmit={login}>
       <label>Teacher email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      <button className="primary" disabled={busy || localDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
+      <button className="primary" disabled={busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
     </form>
-    {localDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
+    {teacherDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
+    {teacherAuthTest && <p className="hint">Teacher authentication test • approved account required. Student play remains local; reporting is read-only.</p>}
     {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
-    {localDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
+    {teacherDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
     <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
   </section></main>
 }
