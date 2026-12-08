@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
-import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, logoutStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
+import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
 const campaigns = { 1: term1Levels, 2: term2Levels }
 const weekLabel = (level: Level) => term2Levels.includes(level) ? (['1','2','3','4','5','6–7','8','9','10'][level.week-1] || String(level.week)) : String(level.week)
 import type { SavedProgress } from './firebase'
@@ -84,9 +84,6 @@ export default function App() {
   const [term,setTerm] = useState<Term>(1)
   const [name,setName] = useState(data.player)
   const [section,setSection] = useState(data.section)
-  const [email,setEmail] = useState('')
-  const [password,setPassword] = useState('')
-  const [school,setSchool] = useState(true)
   const [busy,setBusy] = useState(!localDemo && configured)
   const [saving,setSaving] = useState(false)
   const [error,setError] = useState('')
@@ -94,7 +91,7 @@ export default function App() {
 
   const accept = (next: Session) => {
     setSession(next); setData(next.data); setName(next.data.player); setSection(next.data.section)
-    setPassword(''); setEmail(''); setSchool(false); setDirty(false); setError('')
+    setDirty(false); setError('')
   }
   useEffect(() => {
     if (localDemo || !configured) return
@@ -128,32 +125,29 @@ export default function App() {
   }
   async function enter(e:React.FormEvent) {
     e.preventDefault()
-    if (busy || saving) return
-    setError('')
+    if (busy || saving || !name.trim() || !section) return
     if (!localDemo && !configured) { setError('Firebase setup required.'); return }
-    if (!localDemo && (!session || school)) {
+    if (session && error && !error.startsWith('May nakarehistrong')) return
+    setError('')
+    if (!localDemo && !session) {
       setBusy(true)
-      try { const next = await loginStudent(school ? email : undefined,school ? password : undefined); accept(next); setSchool(false)
-        if (next.data.player && next.data.section) setScreen('campaign')
-      } catch { setError('Hindi makapag-login o mabasa ang record. Suriin ang account at Firebase rules.') }
+      try {
+        const next = await loginStudent()
+        accept(next)
+        if (next.data.player && next.data.section) {
+          if (next.data.player !== name.trim() || next.data.section !== section) {
+            setError('May nakarehistrong manlalakbay na sa browser na ito. Gamitin ang dating profile; hindi papalitan ang pangalan o progress.')
+            return
+          }
+        }
+        setData({...next.data,player:next.data.player || name.trim(),section:next.data.section || section})
+        setDirty(true); setScreen('campaign')
+      } catch { setError('Hindi makakonekta sa Firebase. Subukan muli. Walang binagong student record.') }
       finally { setBusy(false) }
       return
     }
-    if (!name.trim() || !section) return
     setData(old=>({...old,player:old.player || name.trim(),section:old.section || section}))
     setDirty(true); setScreen('campaign')
-  }
-  async function exitStudent() {
-    if (saving || dirty || error) return
-    if (session?.anonymous && !window.confirm('Device-only account: kapag nag-logout ka, maaaring hindi na mabawi ang account na ito. Huwag mag-logout kung nais mong ipagpatuloy ang dating progress. Magpatuloy?')) return
-    stopBackgroundMusic()
-    if (!localDemo) {
-      setBusy(true)
-      try { await logoutStudent(); setSession(null); setData(blankCampaign()); setName(''); setSection(''); setSchool(true); setError('') }
-      catch { setError('Hindi makapag-logout. Subukan muli.') }
-      finally { setBusy(false) }
-    }
-    setScreen('gate')
   }
 
   if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
@@ -162,20 +156,13 @@ export default function App() {
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
     {localDemo && <p style={{color:'#8ceab5'}}>Preview lamang • local demo data • walang student records sa Firebase.</p>}
     <form onSubmit={enter}>
-      {!localDemo && (!session || school) ? <>
-        <label><input type="checkbox" checked={school} onChange={e=>setSchool(e.target.checked)} style={{width:'auto'}}/> Gumamit ng school-issued account</label>
-        {school && <><label>School account email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label></>}
-        <button className="primary" disabled={busy} type="submit">{busy?'Kumokonekta…':school?'STUDENT LOGIN':'MAGPATULOY SA DEVICE NA ITO'}</button>
-        <p className="hint">Inirerekomenda ang school-issued account upang ma-access sa ibang device. Ang device-only account ay hindi para sa shared computer; maaaring hindi na mabawi kapag nag-logout.</p>
-      </> : <>
-        <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} maxLength={100} readOnly={!!data.player} required/></label>
-        <label>Seksyon<select value={section} disabled={!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
-        <button className="primary" disabled={busy||saving} type="submit">IPAGPATULOY ANG PAGLALAKBAY →</button>
-      </>}
+      <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
+      <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
+      <button className="primary" disabled={busy||saving} type="submit">{busy?'Kumokonekta…':data.player?'IPAGPATULOY ANG PAGLALAKBAY →':'SIMULAN ANG PAGLALAKBAY →'}</button>
+      <p className="hint">Isang manlalakbay bawat browser profile. Gamitin palagi ang parehong browser at device para maipagpatuloy ang progress. Huwag burahin ang browser data o gumamit ng incognito mode.</p>
     </form>
-    {session && <button style={{...termButton,marginTop:12}} disabled={busy||saving||dirty||!!error} onClick={exitStudent}>Logout / ibang student account</button>}
     <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER LOGIN / PREVIEW</button>
-    {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
+    {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && error.startsWith('Hindi na-save') && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
   </section></main>
   const progress:PlayerProgress = {...data.terms[term],player:data.player,section:data.section,role:data.role ?? undefined}
   return <CampaignGame key={term} term={term} switchTerm={setTerm} progress={progress} setProgress={updateProgress}
