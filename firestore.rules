@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function teacher() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.active == true;
+    }
+    function validTerm(p, maxStars, maxGates) {
+      return p is map && p.keys().hasAll(['stars','coins','completed','scores'])
+        && p.keys().hasOnly(['stars','coins','completed','scores'])
+        && p.stars is int && p.stars >= 0 && p.stars <= maxStars
+        && p.coins is int && p.coins >= 0
+        && p.completed is list && p.completed.size() <= maxGates
+        && p.scores is map && p.scores.size() <= maxGates;
+    }
+    function validCampaign(p) {
+      return p.keys().hasAll(['player','section','role','terms','updatedAt'])
+        && p.keys().hasOnly(['player','section','role','terms','updatedAt'])
+        && p.player is string && p.player.size() > 0 && p.player.size() <= 100
+        && p.section in ['8-ABRAHAM','8-ISAAC','8-MOSES','8-EZEKIEL','8-ISAIAH','9-JEREMIAH']
+        && (p.role == null || p.role in ['historian','strategist','explorer','guardian'])
+        && p.terms is map && p.terms.keys().hasAll(['1','2']) && p.terms.keys().hasOnly(['1','2'])
+        && validTerm(p.terms['1'],30,10) && validTerm(p.terms['2'],27,9)
+        && p.updatedAt == request.time;
+    }
+    // New records: students can read/write only their own; approved teachers can read, never edit.
+    match /campaignPlayers/{uid} {
+      allow get: if owner(uid) || teacher();
+      allow list: if teacher();
+      allow create: if owner(uid) && !teacher() && validCampaign(request.resource.data);
+      allow update: if owner(uid) && !teacher() && validCampaign(request.resource.data)
+        && request.resource.data.player == resource.data.player
+        && request.resource.data.section == resource.data.section
+        && (resource.data.role == null || request.resource.data.role == resource.data.role);
+      allow delete: if false;
+    }
+    // Membership documents must be created in the Firebase console by an administrator.
+    match /teachers/{uid} {
+      allow get: if owner(uid);
+      allow list, create, update, delete: if false;
+    }
+    // Legacy Term 1 collection. Preserve any existing legacy rules when integrating.
+    match /players/{uid} {
+      allow read, write: if owner(uid);
+    }
+  }
+}
