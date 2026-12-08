@@ -87,6 +87,7 @@ function playSound(kind: EffectKind, volume = 0.9) {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('gate')
+  const [teacherOpen, setTeacherOpen] = useState(false)
   const [progress, setProgress] = useState<PlayerProgress>(() => readLocal())
   const [player, setPlayer] = useState(progress.player)
   const [section, setSection] = useState(progress.section)
@@ -150,12 +151,12 @@ export default function App() {
   const go = (next: Screen) => setScreen(next)
 
   useEffect(() => {
-    if (muted || screen === 'gate') {
+    if (muted || screen === 'gate' || teacherOpen) {
       stopBackgroundMusic()
       return
     }
     startBackgroundMusic(screen === 'map' ? 'chronos' : 'adventure')
-  }, [muted, screen])
+  }, [muted, screen, teacherOpen])
 
   function enterGame(e: React.FormEvent) {
     e.preventDefault()
@@ -273,6 +274,8 @@ export default function App() {
     go('map')
   }
 
+  if (teacherOpen) return <TeacherAccess onExit={() => setTeacherOpen(false)} />
+
   if (screen === 'gate') return (
     <main className="gate">
       <div className="starscape" />
@@ -286,6 +289,7 @@ export default function App() {
           <label>Seksyon<select value={section} onChange={e => setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item => <option value={item} key={item}>{item}</option>)}</select></label>
           <button className="primary" type="submit">{progress.player ? 'IPAGPATULOY ANG LARO' : 'SIMULAN ANG PAGLALAKBAY'} <b>→</b></button>
         </form>
+        <button type="button" onClick={() => setTeacherOpen(true)} style={{ marginTop: 22, border: '1px solid #7183b9', color: '#f4f7ff', background: '#142247', padding: '12px 18px', borderRadius: 12, fontWeight: 900, width: '100%' }}>🔑 TEACHER LOGIN / PREVIEW</button>
         <div className="save-note"><i className={cloud} /> {cloud === 'cloud' ? 'Cloud save ay aktibo' : cloud === 'connecting' ? 'Kinokonekta ang save…' : 'Auto-save sa device ay aktibo'}</div>
       </section>
     </main>
@@ -310,6 +314,129 @@ export default function App() {
       {screen === 'result' && <Result level={current} score={score} complete={score >= 3} onMap={() => go('map')} retry={startQuiz} />}
     </main>
   )
+}
+
+const teacherUidList = String(import.meta.env.VITE_TEACHER_UIDS || '').split(',').map(uid => uid.trim()).filter(Boolean)
+
+async function signInTeacher(email: string, password: string): Promise<() => Promise<void>> {
+  if (!teacherUidList.length) throw new Error('Teacher account is not configured.')
+  const { initializeApp, getApps } = await import('firebase/app')
+  const { getAuth, setPersistence, inMemoryPersistence, signInWithEmailAndPassword, signOut } = await import('firebase/auth')
+  const app = getApps().find(item => item.name === 'chronos-teacher') ?? initializeApp({
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  }, 'chronos-teacher')
+  const auth = getAuth(app)
+  await setPersistence(auth, inMemoryPersistence)
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password)
+  if (!teacherUidList.includes(credential.user.uid)) {
+    await signOut(auth)
+    throw new Error('Not an approved teacher account.')
+  }
+  return () => signOut(auth)
+}
+
+function TeacherAccess({ onExit }: { onExit: () => void }) {
+  const [authorized, setAuthorized] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [logout, setLogout] = useState<(() => Promise<void>) | null>(null)
+  const login = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true); setError('')
+    try {
+      const endSession = await signInTeacher(email, password)
+      setLogout(() => endSession); setPassword(''); setAuthorized(true)
+    } catch {
+      setError('Hindi makapag-login. Tiyaking tama ang credentials at naka-configure ang approved teacher account.')
+    } finally { setBusy(false) }
+  }
+  if (authorized) return <TeacherDashboard onExit={async () => {
+    if (logout) { try { await logout() } catch { /* discard local teacher view */ } }
+    setAuthorized(false); onExit()
+  }} />
+  return <main className="gate"><section className="gate-card">
+    <p className="eyebrow">CHRONOS CITADEL • TEACHER ACCESS</p><h2 style={{ fontSize: '2rem', margin: '0 0 12px' }}>Teacher Login</h2>
+    <p className="intro">Suriin ang lahat ng comic lessons, mini-games at Boss Battles nang walang student rewards o pagbabago sa progress.</p>
+    <form onSubmit={login}>
+      <label>Teacher email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+      <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+      <button className="primary" disabled={busy || !teacherUidList.length} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
+    </form>
+    {!teacherUidList.length && <p className="hint">Hindi pa naka-configure ang approved teacher account.</p>}
+    {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
+    {isPreview && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
+    <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
+  </section></main>
+}
+
+type TeacherView = 'overview' | 'comic' | 'mini' | 'quiz' | 'answers'
+
+function TeacherDashboard({ onExit }: { onExit: () => void }) {
+  const [index, setIndex] = useState(0)
+  const [view, setView] = useState<TeacherView>('overview')
+  const [miniPicks, setMiniPicks] = useState<string[]>([])
+  const [miniDone, setMiniDone] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [question, setQuestion] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [score, setScore] = useState(0)
+  const [quizDone, setQuizDone] = useState(false)
+  const level = levels[index]
+  const open = (next: TeacherView) => {
+    setView(next); setMiniPicks([]); setMiniDone(false); setAttempt(a => a + 1)
+    setQuestion(0); setPicked(null); setScore(0); setQuizDone(false)
+  }
+  const tabs: { id: TeacherView; label: string }[] = [
+    { id: 'overview', label: 'Overview' }, { id: 'comic', label: '📖 Comic' },
+    { id: 'mini', label: '🎮 Mini-game' }, { id: 'quiz', label: '⚔️ Boss Battle' }, { id: 'answers', label: '✓ Answer Key' },
+  ]
+  const control = (active: boolean): React.CSSProperties => ({ border: '1px solid ' + (active ? '#ffd85a' : '#52689d'), borderRadius: 10, padding: '10px 14px', color: active ? '#111936' : '#f8fbff', background: active ? '#ffd85a' : '#16234b', fontWeight: 900 })
+  return <main className="app-shell">
+    <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
+    <div className="map-page" style={{ paddingBottom: 30 }}>
+      <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p></div></section>
+      <section style={{ marginTop: 20, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }} aria-label="Pumili ng linggo">
+        {levels.map((item, i) => <button type="button" key={item.week} aria-pressed={index === i} onClick={() => { setIndex(i); open('overview') }} style={{ ...control(index === i), textAlign: 'left' }}> {item.icon} Linggo {item.week}<small style={{ display: 'block', marginTop: 5 }}>{item.realm}</small></button>)}
+      </section>
+      <section style={{ marginTop: 26, padding: 20, borderRadius: 18, background: '#111d3c', border: '1px solid #52689d' }}>
+        <p className="eyebrow">LINGGO {level.week}</p><h2 style={{ marginTop: 0 }}>{level.title}</h2>
+        <nav aria-label="Teacher preview activities" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{tabs.map(tab => <button type="button" key={tab.id} aria-pressed={view === tab.id} style={control(view === tab.id)} onClick={() => open(tab.id)}>{tab.label}</button>)}</nav>
+        {view === 'overview' && <p className="hint">{level.subtitle} — Piliin ang comic, mini-game, Boss Battle o answer key sa itaas. Hindi kailangang kumpletuhin ang ibang activity.</p>}
+        {view === 'comic' && <img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} style={{ display: 'block', width: '100%', marginTop: 16, borderRadius: 10 }} />}
+        {view === 'answers' && <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
+          <h3>Boss Battle — Mga Sagot at Paliwanag</h3>
+          {level.questions.map((q, i) => <article key={i} style={{ padding: 16, border: '1px solid #52689d', borderRadius: 12, background: '#0b1530' }}>
+            <strong>{i + 1}. {q.prompt}</strong>
+            <ol type="A">{q.choices.map((choice, j) => <li key={j} style={{ color: j === q.answer ? '#8ceab5' : '#d7dff0', fontWeight: j === q.answer ? 900 : 500 }}>{choice}{j === q.answer ? ' ✓' : ''}</li>)}</ol>
+            <p style={{ color: '#aebcdb' }}>{q.explanation}</p>
+          </article>)}
+        </div>}
+        {view === 'mini' && <div key={index + '-' + attempt}>
+          {miniDone ? <div style={{ marginTop: 18 }}><p>✓ Natapos ang preview ng mini-game.</p><button style={control(false)} onClick={() => open('mini')}>Subukan Muli</button> <button style={control(true)} onClick={() => open('quiz')}>Buksan ang Boss Battle</button></div> :
+            <MiniMission level={level} picks={miniPicks} choose={item => {
+              if (miniPicks.includes(item)) return
+              if (level.orderItems[miniPicks.length] !== item) { setMiniPicks([]); return }
+              const next = [...miniPicks, item]; setMiniPicks(next)
+              if (next.length === level.orderItems.length) setMiniDone(true)
+            }} onBack={() => open('overview')} onComplete={() => setMiniDone(true)} muted={true} />}
+        </div>}
+        {view === 'quiz' && (quizDone ? <div style={{ marginTop: 18 }}><h3>Preview Result: {score}/{level.questions.length}</h3><p>Hindi ito naitala bilang student score.</p><button style={control(false)} onClick={() => open('quiz')}>Subukan Muli</button> <button style={control(true)} onClick={() => open('answers')}>Tingnan ang Answer Key</button></div> :
+          <Quiz level={level} number={question} score={score} picked={picked} select={i => {
+            if (picked !== null) return
+            setPicked(i); if (i === level.questions[question].answer) setScore(value => value + 1)
+          }} next={() => {
+            if (question + 1 === level.questions.length) setQuizDone(true)
+            else { setQuestion(q => q + 1); setPicked(null) }
+          }} usedPower={false} activatePower={() => {}} hiddenChoice={null} powerNote="" reviewOpen={false} closeReview={() => {}} />)}
+      </section>
+    </div>
+  </main>
 }
 
 function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBack: () => void }) {
