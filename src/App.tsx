@@ -2,21 +2,33 @@ import { useEffect, useMemo, useState } from 'react'
 import { levels, type Level } from './gameData'
 import type { SavedProgress } from './firebase'
 
-type Screen = 'gate' | 'map' | 'level' | 'order' | 'quiz' | 'result'
+type Screen = 'gate' | 'map' | 'level' | 'role' | 'order' | 'quiz' | 'result'
+type RoleId = 'historian' | 'strategist' | 'explorer' | 'guardian'
+type PlayerProgress = SavedProgress & { role?: RoleId }
+type PlayerRole = { id: RoleId; name: string; icon: string; color: string; title: string; description: string; power: string; detail: string }
+const roles: PlayerRole[] = [
+  { id: 'historian', name: 'The Historian', icon: '📜', color: '#ffdb79', title: 'Tagapag-ingat ng Kasaysayan', description: 'Sinisiyasat ang mga tala at ebidensiya upang maunawaan ang nakaraan.', power: 'Historical Archive', detail: 'Buksan muli ang comic lesson habang nasa Boss Battle.' },
+  { id: 'strategist', name: 'The Strategist', icon: '♟️', color: '#a9bfff', title: 'Dalubhasa sa Estratehiya', description: 'Sinusuri ang mga pagpipilian at ugnayan ng sanhi at bunga.', power: 'Eliminate', detail: 'Alisin ang isang maling pagpipilian sa kasalukuyang tanong.' },
+  { id: 'explorer', name: 'The Explorer', icon: '🧭', color: '#74e0ce', title: 'Manlalakbay ng Panahon', description: 'Tumutuklas ng mga bagong lugar, ideya, at kaalaman.', power: 'Chrono Compass', detail: 'Tingnan ang unang titik at bilang ng salita ng tamang sagot.' },
+  { id: 'guardian', name: 'The Guardian', icon: '🛡️', color: '#f3a7b8', title: 'Tagapagtanggol ng Panahon', description: 'Pinoprotektahan ang daloy ng kasaysayan at natututo sa pagkakamali.', power: 'Second Chance', detail: 'I-activate bago sumagot. Kung mali ang unang sagot, may isang pagkakataong sumubok muli.' },
+]
 
-const emptyProgress: SavedProgress = {
+const emptyProgress: PlayerProgress = {
   player: '', section: '', stars: 0, coins: 0, completed: [], scores: {},
 }
 
 const localKey = 'chronos-citadel-ap8-progress-v1'
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
-const firebaseConfigured = Boolean(
+// Keep Vercel branch previews from writing to the live classroom database.
+const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' ||
+  (window.location.hostname.startsWith('chronos-citadel-ap8-') && window.location.hostname.endsWith('.vercel.app'))
+const firebaseConfigured = !isPreview && Boolean(
   import.meta.env.VITE_FIREBASE_API_KEY &&
   import.meta.env.VITE_FIREBASE_PROJECT_ID &&
   import.meta.env.VITE_FIREBASE_APP_ID,
 )
 
-function readLocal(): SavedProgress {
+function readLocal(): PlayerProgress {
   try {
     const raw = localStorage.getItem(localKey)
     return raw ? { ...emptyProgress, ...JSON.parse(raw) } : emptyProgress
@@ -75,7 +87,7 @@ function playSound(kind: EffectKind, volume = 0.9) {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('gate')
-  const [progress, setProgress] = useState<SavedProgress>(() => readLocal())
+  const [progress, setProgress] = useState<PlayerProgress>(() => readLocal())
   const [player, setPlayer] = useState(progress.player)
   const [section, setSection] = useState(progress.section)
   const [active, setActive] = useState(0)
@@ -86,6 +98,12 @@ export default function App() {
   const [orderPicks, setOrderPicks] = useState<string[]>([])
   const [lessonViewed, setLessonViewed] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [usedPower, setUsedPower] = useState(false)
+  const [hiddenChoice, setHiddenChoice] = useState<number | null>(null)
+  const [guardianReady, setGuardianReady] = useState(false)
+  const [powerNote, setPowerNote] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const activeRole = roles.find(role => role.id === progress.role)
 
   const current = levels[active]
   const unlocked = Math.min(10, Math.max(1, progress.completed.length + 1))
@@ -155,12 +173,53 @@ export default function App() {
     go('level')
   }
 
+  function startMission() {
+    go(activeRole ? 'order' : 'role')
+  }
+
+  function chooseRole(id: RoleId) {
+    setProgress(p => ({ ...p, role: id }))
+    go('order')
+  }
+
+  function clearQuestionPower() {
+    setHiddenChoice(null); setGuardianReady(false); setPowerNote(''); setReviewOpen(false)
+  }
+
   function startQuiz() {
-    setQuestion(0); setScore(0); setPicked(null); go('quiz')
+    setQuestion(0); setScore(0); setPicked(null); setUsedPower(false)
+    clearQuestionPower(); go('quiz')
+  }
+
+  function activatePower() {
+    if (!activeRole || usedPower || picked !== null) return
+    const q = current.questions[question]
+    setUsedPower(true)
+    if (activeRole.id === 'historian') {
+      setReviewOpen(true)
+      setPowerNote('Historical Archive: Balikan ang comic at gamitin ang iyong natutuhan.')
+    } else if (activeRole.id === 'strategist') {
+      setHiddenChoice(q.choices.findIndex((_, i) => i !== q.answer))
+      setPowerNote('Eliminate: Inalis ang isang maling pagpipilian.')
+    } else if (activeRole.id === 'explorer') {
+      const answer = q.choices[q.answer].trim()
+      setPowerNote('Chrono Compass: Nagsisimula sa "' + answer.charAt(0).toUpperCase() + '" at may ' + answer.split(/\s+/).length + ' salita ang tamang sagot.')
+    } else {
+      setGuardianReady(true)
+      setPowerNote('Second Chance: Aktibo! May isa pang pagkakataon kung mali ang unang sagot.')
+    }
   }
 
   function selectAnswer(index: number) {
-    if (picked !== null) return
+    if (picked !== null || hiddenChoice === index || reviewOpen) return
+    if (guardianReady && index !== current.questions[question].answer) {
+      setGuardianReady(false)
+      setHiddenChoice(index)
+      setPowerNote('Second Chance: Hindi pa tama. Pumili muli bago makita ang paliwanag.')
+      if (!muted) playSound('wrong')
+      return
+    }
+    setGuardianReady(false)
     setPicked(index)
     if (index === current.questions[question].answer) {
       setScore(s => s + 1)
@@ -170,7 +229,7 @@ export default function App() {
 
   function nextQuestion() {
     if (question < current.questions.length - 1) {
-      setQuestion(q => q + 1); setPicked(null)
+      setQuestion(q => q + 1); setPicked(null); clearQuestionPower()
     } else finishLevel()
   }
 
@@ -208,7 +267,7 @@ export default function App() {
   }
 
   function resetProgress() {
-    if (!confirm('I-reset ang lahat ng stars, coins, at natapos na linggo?')) return
+    if (!confirm('I-reset ang role, stars, coins, at natapos na linggo?')) return
     const fresh = { ...emptyProgress, player: progress.player, section: progress.section }
     setProgress(fresh)
     go('map')
@@ -244,19 +303,44 @@ export default function App() {
       </header>
 
       {screen === 'map' && <WorldMap progress={progress} unlocked={unlocked} rank={rank} openLevel={openLevel} reset={resetProgress} cloud={cloud} />}
-      {screen === 'level' && <LevelBrief level={current} viewed={lessonViewed} onView={() => setLessonViewed(true)} onOrder={() => go('order')} onBack={() => go('map')} />}
+      {screen === 'level' && <LevelBrief level={current} viewed={lessonViewed} onView={() => setLessonViewed(true)} onOrder={startMission} onBack={() => go('map')} />}
+      {screen === 'role' && <RoleSelect onSelect={chooseRole} onBack={() => go('level')} />}
       {screen === 'order' && <MiniMission level={current} picks={orderPicks} choose={chooseOrder} onBack={() => go('level')} onComplete={startQuiz} muted={muted} />}
-      {screen === 'quiz' && <Quiz level={current} number={question} score={score} picked={picked} select={selectAnswer} next={nextQuestion} />}
+      {screen === 'quiz' && <Quiz level={current} number={question} score={score} picked={picked} select={selectAnswer} next={nextQuestion} role={activeRole} usedPower={usedPower} activatePower={activatePower} hiddenChoice={hiddenChoice} powerNote={powerNote} reviewOpen={reviewOpen} closeReview={() => setReviewOpen(false)} />}
       {screen === 'result' && <Result level={current} score={score} complete={score >= 3} onMap={() => go('map')} retry={startQuiz} />}
     </main>
   )
 }
 
-function WorldMap({ progress, unlocked, rank, openLevel, reset, cloud }: { progress: SavedProgress; unlocked: number; rank: string; openLevel: (i: number) => void; reset: () => void; cloud: string }) {
+function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBack: () => void }) {
+  const [selected, setSelected] = useState<RoleId | null>(null)
+  return <div className="challenge-page">
+    <button className="back" onClick={onBack}>← Bumalik sa Comic Lesson</button>
+    <p className="eyebrow">CHRONOS GUILD • CHARACTER SELECTION</p>
+    <h2>Piliin ang Iyong Role</h2>
+    <p className="hint">Isa kang tagapagligtas ng kasaysayan. Piliin ang karakter na nais mong gampanan. Magagamit ang natatanging kakayahan nang isang beses sa bawat Boss Battle.</p>
+    <div role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
+      {roles.map(role => <button key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
+        <span aria-hidden="true" style={{ display: 'block', fontSize: '3rem', marginBottom: 8 }}>{role.icon}</span>
+        <strong style={{ display: 'block', fontSize: '1.4rem', color: role.color }}>{role.name}</strong>
+        <small style={{ color: '#c2cde8', fontWeight: 800 }}>{role.title}</small>
+        <p style={{ lineHeight: 1.5 }}>{role.description}</p>
+        <strong style={{ color: role.color }}>{role.power}</strong>
+        <p style={{ marginBottom: 0, lineHeight: 1.5 }}>{role.detail}</p>
+        {selected === role.id && <p style={{ color: role.color, fontWeight: 900, marginBottom: 0 }}>✓ Napiling karakter</p>}
+      </button>)}
+    </div>
+    <button className="primary" type="button" disabled={!selected} style={{ padding: '14px 24px', borderRadius: 12, opacity: selected ? 1 : .5 }} onClick={() => { if (selected) onSelect(selected) }}>SIMULAN ANG MISYON →</button>
+    <p className="hint">Ang role, stars at coins ay para sa formative practice, hindi direktang marka sa asignatura.</p>
+  </div>
+}
+
+function WorldMap({ progress, unlocked, rank, openLevel, reset, cloud }: { progress: PlayerProgress; unlocked: number; rank: string; openLevel: (i: number) => void; reset: () => void; cloud: string }) {
+  const role = roles.find(item => item.id === progress.role)
   return <div className="map-page">
     <section className="hero-panel">
       <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa ng Sampung Tarangkahan</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
-      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/10 tarangkahan</span></div>
+      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/10 tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
     <section className="map-path" aria-label="Mga linggo">
       {levels.map((level, index) => {
@@ -341,15 +425,23 @@ function FactMission({ level, facts, onBack, onComplete, muted }: { level: Level
   return <div className="challenge-page"><button className="back" onClick={onBack}>← Bumalik</button><p className="eyebrow">HAMON 02 • {level.miniTitle.toUpperCase()}</p><h2>Fact o Bluff?</h2><div className="fact-card"><small>{index + 1} / {facts.length}</small><p>{facts[index].statement}</p><div><button onClick={() => choose(true)}>✓ FACT</button><button onClick={() => choose(false)}>✕ BLUFF</button></div><em>{message}</em></div></div>
 }
 
-function Quiz({ level, number, score, picked, select, next }: { level: Level; number: number; score: number; picked: number | null; select: (i: number) => void; next: () => void }) {
+function Quiz({ level, number, score, picked, select, next, role, usedPower, activatePower, hiddenChoice, powerNote, reviewOpen, closeReview }: { level: Level; number: number; score: number; picked: number | null; select: (i: number) => void; next: () => void; role?: PlayerRole; usedPower: boolean; activatePower: () => void; hiddenChoice: number | null; powerNote: string; reviewOpen: boolean; closeReview: () => void }) {
   const q = level.questions[number]
   return <div className="quiz-page">
     <div className="quiz-head"><span>BOSS BATTLE • LINGGO {level.week}</span><b>{number + 1} / {level.questions.length}</b></div>
     <div className="progress-bar"><i style={{width: `${((number + 1) / level.questions.length) * 100}%`, background: level.color}} /></div>
+    {role && <section style={{ margin: '16px 0', padding: 16, borderRadius: 14, background: '#121f43', border: '1px solid ' + role.color }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div><strong style={{ color: role.color }}>{role.icon} {role.name}</strong><p style={{ margin: '4px 0', fontSize: '.85rem' }}>{role.detail}</p></div>
+        <button type="button" disabled={usedPower || picked !== null} onClick={activatePower} style={{ padding: '10px 14px', borderRadius: 10, background: role.color, color: '#101936', border: 0, fontWeight: 900, opacity: usedPower || picked !== null ? .55 : 1 }}>{usedPower ? 'Power Used' : role.power + ' • 1/1'}</button>
+      </div>
+      {powerNote && <p role="status" style={{ margin: '10px 0 0', color: role.color }}>{powerNote}</p>}
+    </section>}
+    {reviewOpen && <div className="comic-modal" role="dialog" aria-modal="true" aria-label="Historical Archive"><div><button className="close" onClick={closeReview} aria-label="Isara ang comic">×</button><img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} /><button className="primary" onClick={closeReview}>BUMALIK SA TANONG</button></div></div>}
     <section className="question-card"><div className="boss-avatar">{level.icon}</div><p className="eyebrow">CHRONOS QUESTION</p><h2>{q.prompt}</h2>
       <div className="choices">{q.choices.map((choice, i) => {
         const state = picked === null ? '' : i === q.answer ? 'correct' : i === picked ? 'wrong' : 'dim'
-        return <button className={state} onClick={() => select(i)} key={choice}><span>{String.fromCharCode(65 + i)}</span>{choice}</button>
+        return <button className={state} disabled={hiddenChoice === i || picked !== null} style={hiddenChoice === i ? { opacity: .35, textDecoration: 'line-through' } : undefined} onClick={() => select(i)} key={choice}><span>{String.fromCharCode(65 + i)}</span>{hiddenChoice === i ? 'Inalis na pagpipilian' : choice}</button>
       })}</div>
       {picked !== null && <div className={picked === q.answer ? 'feedback good' : 'feedback bad'}><b>{picked === q.answer ? 'Tama! Nadagdagan ang iyong Chrono Energy.' : 'Hindi iyon ang tamang sagot.'}</b><p>{q.explanation}</p><button onClick={next}>{number === level.questions.length - 1 ? 'Tingnan ang Resulta' : 'Susunod na Tanong'} →</button></div>}
     </section>
