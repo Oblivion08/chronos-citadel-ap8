@@ -18,11 +18,11 @@ const roles: PlayerRole[] = [
 ]
 
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
-const localKey = 'chronos-unified-demo-v1'
+const localKey = 'chronos-unified-presentation-v1'
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
-const localDemo = isPreview || import.meta.env.DEV
+const localDemo = isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 // Explicit opt-in for read-only teacher authentication testing. Student preview always remains local.
-const teacherAuthTest = isPreview && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const teacherAuthTest = localDemo && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 const teacherDemo = localDemo && !teacherAuthTest
 function readDemo(): Campaign {
   try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
@@ -154,13 +154,17 @@ export default function App() {
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
-    {localDemo && <p style={{color:'#8ceab5'}}>Preview lamang • local demo data • walang student records sa Firebase.</p>}
+    {localDemo && <p style={{color:'#8ceab5'}}>Project E-LARO • Demonstration mode • hiwalay ang demo progress sa totoong student records.</p>}
     <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
       <button className="primary" disabled={busy||saving} type="submit">{busy?'Kumokonekta…':data.player?'IPAGPATULOY ANG PAGLALAKBAY →':'SIMULAN ANG PAGLALAKBAY →'}</button>
       <p className="hint">Isang manlalakbay bawat browser profile. Gamitin palagi ang parehong browser at device para maipagpatuloy ang progress. Huwag burahin ang browser data o gumamit ng incognito mode.</p>
     </form>
+    {localDemo && data.player && <button type="button" style={{...termButton,marginTop:12}} onClick={()=>{
+      if (!window.confirm('I-reset lamang ang demo progress sa browser na ito? Hindi gagalawin ang Firebase records.')) return
+      localStorage.removeItem(localKey);setData(blankCampaign());setName('');setSection('');setTerm(1);setDirty(false);setError('')
+    }}>RESET DEMO PROFILE</button>}
     <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER LOGIN / PREVIEW</button>
     {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && error.startsWith('Hindi na-save') && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
   </section></main>
