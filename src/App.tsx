@@ -20,9 +20,10 @@ const roles: PlayerRole[] = [
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
 const localKey = 'chronos-unified-presentation-v1'
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
-const localDemo = isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
-// Explicit opt-in for read-only teacher authentication testing. Student preview always remains local.
-const teacherAuthTest = localDemo && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const cloudDemo = window.location.hostname === 'chronos-citadel-demo.vercel.app' && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const localDemo = !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true')
+// Only the authorized public demo hostname enables student cloud saves; other previews stay local.
+const teacherAuthTest = import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 const teacherDemo = localDemo && !teacherAuthTest
 function readDemo(): Campaign {
   try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
@@ -127,7 +128,7 @@ export default function App() {
     e.preventDefault()
     if (busy || saving || !name.trim() || !section) return
     if (!localDemo && !configured) { setError('Firebase setup required.'); return }
-    if (session && error && !error.startsWith('May nakarehistrong')) return
+    if (session && error.startsWith('Hindi na-save')) { setDirty(true); return }
     setError('')
     if (!localDemo && !session) {
       setBusy(true)
@@ -154,7 +155,8 @@ export default function App() {
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
-    {localDemo && <p style={{color:'#8ceab5'}}>Project E-LARO • Demonstration mode • hiwalay ang demo progress sa totoong student records.</p>}
+    {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Local demo mode</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
+    {cloudDemo && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
     <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
@@ -379,7 +381,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
       <button className="primary" disabled={busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
     </form>
     {teacherDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
-    {teacherAuthTest && <p className="hint">Teacher authentication test • approved account required. Student play remains local; reporting is read-only.</p>}
+    {teacherAuthTest && <p className="hint">Approved teacher account required. Reporting is read-only.</p>}
     {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
     {teacherDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
     <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
