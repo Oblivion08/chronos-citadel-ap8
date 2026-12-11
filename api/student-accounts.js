@@ -30,7 +30,7 @@ export default async function handler(req,res){
       const seen=new Set();
       for(const r of rows){
         const prefix=prefixes[r.section];
-        if(!prefix||typeof r.studentId!=='string'||!new RegExp('^'+prefix+'-[0-9]{3}$').test(r.studentId)||seen.has(r.studentId)||typeof r.player!=='string'||!r.player.trim()||r.player.trim().length>100)return res.status(400).json({error:'Invalid or duplicate student data'});
+        if(r.section!=='DEMO'||!prefix||typeof r.studentId!=='string'||!new RegExp('^'+prefix+'-[0-9]{3}$').test(r.studentId)||seen.has(r.studentId)||typeof r.player!=='string'||!r.player.trim()||r.player.trim().length>100)return res.status(400).json({error:'Pilot mode: DEMO section only; check duplicate or invalid student data'});
         seen.add(r.studentId);
       }
       const results=[];
