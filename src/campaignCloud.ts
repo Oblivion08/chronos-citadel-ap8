@@ -34,9 +34,9 @@ const config = {
   projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
   appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim(),
 }
-export const studentIdMode: boolean = false // Student accounts paused for classroom RPG preview
+export const studentIdMode = import.meta.env.VITE_ENABLE_STUDENT_IDS === 'true'
 const campaignCollection = studentIdMode ? 'campaignPlayersV4' : 'campaignPlayers'
-export const configured = Boolean(config.apiKey && config.projectId && config.appId)
+export const configured = Boolean(/^AIza[A-Za-z0-9_-]{35}$/.test(config.apiKey) && config.projectId === 'chronos-citadel-ap8' && config.appId && config.authDomain === 'chronos-citadel-ap8.firebaseapp.com')
 function app(name?: string) {
   if (!configured) throw new Error('Firebase configuration missing')
   return getApps().find(item => item.name === (name ?? '[DEFAULT]')) ?? (name ? initializeApp(config,name) : initializeApp(config))
