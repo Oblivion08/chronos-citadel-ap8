@@ -170,8 +170,8 @@ export default function App() {
 
   async function exitStudent(){
     if(!studentIdMode){stopBackgroundMusic();setScreen('gate');return}
-    if(busy||saving||dirty){setError('May sine-save pang progress. Subukan ulit pagkatapos ma-save.');return}
-    if(error){setDirty(true);return}
+    if(busy||saving||dirty)return
+    if(error.startsWith('Hindi na-save')){setDirty(true);return}
     setBusy(true)
     try{await logoutStudent();stopBackgroundMusic();setSession(null);setData(blankCampaign());setName('');setSection('');setStudentId('');setStudentPassword('');setTerm(1);setScreen('gate')}
     catch{setError('Hindi natapos ang logout. Subukan muli.')}
@@ -182,7 +182,7 @@ export default function App() {
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
     {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Student practice (device-only saving)</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
-    {cloudDemo && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
+    {(cloudDemo || studentIdMode) && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
     {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="DEMO-001" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng guro. Mag-logout bago ipagamit ang device sa iba. Kung nakalimutan ang password, makipag-ugnayan sa guro.</p>{!configured&&<p role="alert">Firebase configuration required.</p>}</form> : <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
