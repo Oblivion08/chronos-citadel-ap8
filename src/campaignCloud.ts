@@ -74,7 +74,7 @@ export async function loginStudent(email?: string,password?: string) {
   const auth = await studentAuth()
   if (studentIdMode) {
     const id=(email||'').trim().toUpperCase()
-    if (!/^(DEMO|AB|IS|MO|EZ|IA)-[0-9]{3}$/.test(id) || !password) throw new Error('Invalid login')
+    if (!/^(DEMO|AB|IS|MO|EZ|IA|JE)-[0-9]{3}$/.test(id) || !password) throw new Error('Invalid login')
     await setPersistence(auth,inMemoryPersistence)
     const user=(await signInWithEmailAndPassword(auth,id.toLowerCase()+'@students.chronos.invalid',password)).user
     try {
