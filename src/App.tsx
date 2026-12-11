@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './rpg.css'
+import ManageStudents from './ManageStudents'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
 import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
@@ -374,6 +375,8 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
   const [readStudents,setReadStudents] = useState<(()=>Promise<StudentRow[]>)|null>(null)
   const [term,setTerm] = useState<Term>(1)
   const [monitor,setMonitor] = useState(false)
+  const [manage,setManage] = useState(false)
+  const [accountRequest,setAccountRequest] = useState<((body:unknown)=>Promise<any>)|null>(null)
   const login = async (event: React.FormEvent) => {
     event.preventDefault()
     if (busy) return
@@ -382,7 +385,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
       if (developmentOnly) throw new Error('Use local preview')
       if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
-      setLogout(() => teacher.logout); setReadStudents(()=>teacher.students); setPassword(''); setAuthorized(true)
+      setLogout(() => teacher.logout); setReadStudents(()=>teacher.students);setAccountRequest(()=>teacher.accountRequest); setPassword(''); setAuthorized(true)
     } catch {
       setError('Hindi makapag-login. Tiyaking tama ang credentials at naka-configure ang approved teacher account.')
     } finally { setBusy(false) }
@@ -393,10 +396,10 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
   }
   if (authorized) return <main className="app-shell">
     <nav aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
-      {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false)}}>TERM {n}</button>)}
-      <button style={termButton} onClick={()=>setMonitor(true)}>Student Monitoring</button><button style={termButton} onClick={endSession}>Logout</button>
+      {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&!manage&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false);setManage(false)}}>TERM {n}</button>)}
+      <button style={termButton} onClick={()=>{setMonitor(true);setManage(false)}}>Student Monitoring</button>{studentIdMode&&accountRequest&&<button style={termButton} onClick={()=>{setManage(true);setMonitor(false)}}>Manage Students</button>}<button style={termButton} onClick={endSession}>Logout</button>
     </nav>
-    {monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
+    {manage&&accountRequest?<ManageStudents request={accountRequest}/>:monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
   </main>
   return <main className="gate"><section className="gate-card">
     <p className="eyebrow">CHRONOS CITADEL • TEACHER ACCESS</p><h2 style={{ fontSize: '2rem', margin: '0 0 12px' }}>Teacher Login</h2>
