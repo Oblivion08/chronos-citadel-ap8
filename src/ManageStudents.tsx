@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import QRCode from 'qrcode'
 type Row={uid:string;studentId:string;player:string;section:string;active:boolean}
 type NewRow={studentId:string;player:string;section:string}
 type Result=NewRow&{password?:string;status?:string}
@@ -51,10 +52,11 @@ export default function ManageStudents({request,onGuard}:{request:(body:unknown)
     catch{failed.push(row.studentId)}
   }}finally{setBusy(false);setSelected([]);setStatus(ok+' reset successfully. '+(failed.length?'Unconfirmed / failed: '+failed.join(', ')+'. Retry those IDs only. ':'')+'Export new credentials now.')}
  }
- function downloadCards(){
+ async function downloadCards(){
   const good=results.filter(r=>r.password);if(!good.length)return
   const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c))
-  const cards=good.map(r=>'<article><h2>CHRONOS CITADEL</h2><small>PROJECT E-LARO • PRIVATE LOGIN CARD</small><h3>'+esc(r.player)+'</h3><p>'+esc(r.section)+'</p><p>Student ID: <b>'+esc(r.studentId)+'</b></p><p>Password: <b class="pw">'+esc(r.password)+'</b></p><img src="'+location.origin+'/chronos-login-qr.png" alt="Game QR code"><p>https://chronos-citadel-v4.vercel.app</p><small>Keep private. Log out after playing.</small></article>').join('')
+  let qr:string;try{qr=await QRCode.toDataURL('https://chronos-citadel-v4.vercel.app',{width:240,margin:4,errorCorrectionLevel:'M'})}catch{setStatus('QR generation failed. Export CSV instead or retry.');return}
+  const cards=good.map(r=>'<article><h2>CHRONOS CITADEL</h2><small>PROJECT E-LARO • PRIVATE LOGIN CARD</small><h3>'+esc(r.player)+'</h3><p>'+esc(r.section)+'</p><p>Student ID: <b>'+esc(r.studentId)+'</b></p><p>Password: <b class="pw">'+esc(r.password)+'</b></p><img src="'+qr+'" alt="Game QR code"><p>https://chronos-citadel-v4.vercel.app</p><small>Keep private. Log out after playing.</small></article>').join('')
   const html='<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Private login cards</title><style>body{font:14px Arial;color:#14213b;margin:20px}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}article{border:2px solid #a78345;border-radius:10px;padding:15px;break-inside:avoid;overflow-wrap:anywhere}h2{color:#785b2d;margin:0;font-size:19px}h3,p{margin:7px 0}.pw{font-family:monospace}img{width:90px;height:90px}@media print{button{display:none}body{margin:0}}@media(max-width:500px){main{grid-template-columns:1fr}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><p>CONFIDENTIAL — distribute each card only to its assigned learner.</p><main>'+cards+'</main></body></html>'
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='chronos-private-login-cards.html';a.click();URL.revokeObjectURL(url)
  }
