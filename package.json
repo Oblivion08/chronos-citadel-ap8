@@ -13,7 +13,8 @@
     "firebase": "latest",
     "vite": "latest",
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest",
+    "firebase-admin": "^13.0.0"
   },
   "devDependencies": {
     "@types/react": "latest",
