@@ -117,6 +117,7 @@ export async function loginTeacher(email:string,password:string) {
   } catch(error) { await signOut(auth); throw error }
   return {
     logout: () => signOut(auth),
+    accountRequest: async (body:unknown) => { const token=await credential.user.getIdToken();const response=await fetch('/api/student-accounts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Account operation failed');return result },
     students: async ():Promise<StudentRow[]> => {
       const snapshot = await getDocs(collection(db,campaignCollection))
       return snapshot.docs.map(item=>({uid:item.id,...normalizeCampaign(item.data())})).filter(item=>item.player)
