@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import './rpg.css'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
-import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
+import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
 import { levels as term3Levels } from './gameDataTerm3'
 const campaigns = { 1: term1Levels, 2: term2Levels, 3: term3Levels }
 const term3Weeks = ['1–2','3','4','5','6','7','8','9','10']
@@ -24,10 +24,10 @@ function Portrait({role,small=false}:{role:PlayerRole;small?:boolean}) { const [
 
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
 const localKey = 'chronos-rpg-development-v4'
-const developmentOnly = true
+const developmentOnly = !studentIdMode
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
 const cloudDemo = !developmentOnly && window.location.hostname === 'chronos-citadel-demo.vercel.app' && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
-const localDemo = developmentOnly || !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true')
+const localDemo = !studentIdMode && (developmentOnly || !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'))
 // Only the authorized public demo hostname enables student cloud saves; other previews stay local.
 const teacherAuthTest = import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 const teacherDemo = localDemo && !teacherAuthTest
@@ -89,6 +89,8 @@ export default function App() {
   const [session,setSession] = useState<Session|null>(null)
   const [screen,setScreen] = useState<'gate'|'campaign'|'teacher'>('gate')
   const [term,setTerm] = useState<Term>(1)
+  const [studentId,setStudentId] = useState('')
+  const [studentPassword,setStudentPassword] = useState('')
   const [name,setName] = useState(data.player)
   const [section,setSection] = useState(data.section)
   const [busy,setBusy] = useState(!localDemo && configured)
@@ -101,7 +103,7 @@ export default function App() {
     setDirty(false); setError('')
   }
   useEffect(() => {
-    if (localDemo || !configured) return
+    if (localDemo || !configured || studentIdMode) {setBusy(false);return}
     let alive = true
     resumeStudent().then(next => { if (alive && next) accept(next) }).catch(() => { if (alive) setError('Hindi mabasa ang cloud record. Suriin ang Firebase setup bago maglaro.') }).finally(() => { if (alive) setBusy(false) })
     return () => { alive = false }
@@ -132,6 +134,14 @@ export default function App() {
   }
   async function enter(e:React.FormEvent) {
     e.preventDefault()
+    if (studentIdMode) {
+      if(busy||saving||!studentId.trim()||!studentPassword) return
+      setBusy(true);setError('')
+      try {const next=await loginStudent(studentId,studentPassword);accept(next);setStudentPassword('');setTerm(1);setDirty(true);setScreen('campaign')}
+      catch {setError('Hindi makapag-login. Suriin ang Student ID, password at activation ng account.');setStudentPassword('')}
+      finally {setBusy(false)}
+      return
+    }
     if (busy || saving || !name.trim() || !section) return
     if (!localDemo && !configured) { setError('Firebase setup required.'); return }
     if (session && error.startsWith('Hindi na-save')) { setDirty(true); return }
@@ -157,18 +167,27 @@ export default function App() {
     setDirty(true); setScreen('campaign')
   }
 
+  async function exitStudent(){
+    if(!studentIdMode){stopBackgroundMusic();setScreen('gate');return}
+    if(busy||saving||dirty){setError('May sine-save pang progress. Subukan ulit pagkatapos ma-save.');return}
+    if(error){setDirty(true);return}
+    setBusy(true)
+    try{await logoutStudent();stopBackgroundMusic();setSession(null);setData(blankCampaign());setName('');setSection('');setStudentId('');setStudentPassword('');setTerm(1);setScreen('gate')}
+    catch{setError('Hindi natapos ang logout. Subukan muli.')}
+    finally{setBusy(false)}
+  }
   if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
     {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Local demo mode</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
     {cloudDemo && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
-    <form onSubmit={enter}>
+    {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="DEMO-001" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng guro. Mag-logout bago ipagamit ang device sa iba. Kung nakalimutan ang password, makipag-ugnayan sa guro.</p>{!configured&&<p role="alert">Firebase configuration required.</p>}</form> : <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
       <button className="primary" disabled={busy||saving} type="submit">{busy?'Kumokonekta…':data.player?'IPAGPATULOY ANG PAGLALAKBAY →':'SIMULAN ANG PAGLALAKBAY →'}</button>
       <p className="hint">Isang manlalakbay bawat browser profile. Gamitin palagi ang parehong browser at device para maipagpatuloy ang progress. Huwag burahin ang browser data o gumamit ng incognito mode.</p>
-    </form>
+    </form>}
     {localDemo && data.player && <button type="button" style={{...termButton,marginTop:12}} onClick={()=>{
       if (!window.confirm('I-reset lamang ang demo progress sa browser na ito? Hindi gagalawin ang Firebase records.')) return
       localStorage.removeItem(localKey);setData(blankCampaign());setName('');setSection('');setTerm(1);setDirty(false);setError('')
@@ -181,7 +200,7 @@ export default function App() {
     cloud={localDemo?'local':error?'error':saving||dirty?'connecting':'cloud'}
     totalStars={data.terms[1].stars+data.terms[2].stars+data.terms[3].stars} totalCoins={data.terms[1].coins+data.terms[2].coins+data.terms[3].coins}
     totalCompleted={data.terms[1].completed.length+data.terms[2].completed.length+data.terms[3].completed.length}
-    onExit={()=>{stopBackgroundMusic();setScreen('gate')}} />
+    onExit={()=>{void exitStudent()}} />
 }
 
 function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,totalCoins,totalCompleted,onExit}: {term:Term;switchTerm:(term:Term)=>void;progress:PlayerProgress;setProgress:(change:(p:PlayerProgress)=>PlayerProgress)=>void;cloud:string;totalStars:number;totalCoins:number;totalCompleted:number;onExit:()=>void}) {
@@ -564,7 +583,7 @@ function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,clou
         </button>
       })}
     </section>
-    <footer><span><i className={cloud} /> {cloud === 'cloud' ? 'Naka-save sa cloud' : cloud === 'error' ? 'Save error — bumalik sa login upang mag-retry' : cloud === 'connecting' ? 'Nagse-save…' : 'Demo: naka-save sa device'}</span><button onClick={onExit}>Bumalik sa Login / Teacher Access</button></footer>
+    <footer><span><i className={cloud} /> {cloud === 'cloud' ? 'Naka-save sa cloud' : cloud === 'error' ? 'Save error — pindutin ang Logout para mag-retry' : cloud === 'connecting' ? 'Nagse-save…' : 'Demo: naka-save sa device'}</span><button onClick={onExit}>{studentIdMode?'Logout / Save & Exit':'Bumalik sa Login / Teacher Access'}</button></footer>
   </div>
 }
 
