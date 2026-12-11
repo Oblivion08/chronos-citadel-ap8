@@ -17,9 +17,20 @@ export default async function handler(req,res){
     const token=String(req.headers.authorization||'').match(/^Bearer (.+)$/)?.[1];
     if(!token)return res.status(401).json({error:'Teacher login required'});
     let caller;try{caller=await auth.verifyIdToken(token,true)}catch{return res.status(401).json({error:'Teacher login expired'})}
+    const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+    if(body.action==='changeOwnPassword'){
+      const ref=db.doc('studentRosterV4/'+caller.uid),snap=await ref.get();
+      if(!snap.exists||snap.data().active!==true||caller.firebase?.sign_in_provider!=='password'||caller.email!==emailFor(snap.data().studentId)||(await db.doc('teachers/'+caller.uid).get()).exists)return res.status(403).json({error:'Active student required'});
+      if(!caller.auth_time||Math.floor(Date.now()/1000)-caller.auth_time>120)return res.status(401).json({error:'Re-enter current password'});
+      const pw=body.newPassword;
+      if(typeof pw!=='string'||pw.length<8||pw.length>128||!pw.trim())return res.status(400).json({error:'Use 8–128 characters'});
+      await auth.updateUser(caller.uid,{password:pw});
+      await ref.update({mustChangePassword:false,passwordChangedAt:FieldValue.serverTimestamp()});
+      await auth.revokeRefreshTokens(caller.uid);
+      return res.json({changed:true});
+    }
     const teacher=await db.doc('teachers/'+caller.uid).get();
     if(!teacher.exists||teacher.data().active!==true)return res.status(403).json({error:'Approved teacher required'});
-    const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
     if(body.action==='list'){
       const rows=await db.collection('studentRosterV4').limit(1000).get();
       return res.json({rows:rows.docs.map(d=>({uid:d.id,studentId:d.data().studentId,player:d.data().player,section:d.data().section,active:d.data().active===true}))});
@@ -39,7 +50,7 @@ export default async function handler(req,res){
         try{
           const pw=password();
           user=await auth.createUser({email:emailFor(r.studentId),password:pw,displayName:r.player.trim(),disabled:true});
-          await db.doc('studentRosterV4/'+user.uid).create({studentId:r.studentId,player:r.player.trim(),section:r.section==='DEMO'?'8-ABRAHAM':r.section,active:true,createdAt:FieldValue.serverTimestamp(),createdBy:caller.uid});
+          await db.doc('studentRosterV4/'+user.uid).create({studentId:r.studentId,player:r.player.trim(),section:r.section==='DEMO'?'8-ABRAHAM':r.section,active:true,mustChangePassword:true,createdAt:FieldValue.serverTimestamp(),createdBy:caller.uid});
           await auth.updateUser(user.uid,{disabled:false});
           results.push({studentId:r.studentId,player:r.player.trim(),section:r.section,password:pw,status:'created'});
         }catch(e){
@@ -56,7 +67,7 @@ export default async function handler(req,res){
       const r=snap.data(),user=await auth.getUser(body.uid);
       if(user.email!==emailFor(r.studentId)||(await db.doc('teachers/'+body.uid).get()).exists)return res.status(403).json({error:'Not a managed student'});
       if(body.action==='reset'){
-        const pw=password();await auth.updateUser(body.uid,{password:pw});await auth.revokeRefreshTokens(body.uid);
+        const pw=password();await ref.update({mustChangePassword:true});await auth.updateUser(body.uid,{password:pw});await auth.revokeRefreshTokens(body.uid);
         return res.json({studentId:r.studentId,player:r.player,section:r.section,password:pw});
       }
       const active=body.action==='activate';
