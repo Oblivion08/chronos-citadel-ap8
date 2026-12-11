@@ -23,7 +23,7 @@ const roles: PlayerRole[] = [
 
 function Portrait({role,small=false}:{role:PlayerRole;small?:boolean}) { const [failed,setFailed]=useState(false);return <div className={'rpg-portrait '+(small?'rpg-portrait-small':'')} style={{'--hero-color':role.color} as React.CSSProperties}>{failed?<span aria-label={role.name}>{role.icon}</span>:<img src={'/characters/'+role.id+'.webp'} alt={role.name+' — Pinoy Time Explorer'} onError={()=>setFailed(true)}/>}</div> }
 
-const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
+const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '8-JEREMIAH']
 const localKey = 'chronos-rpg-development-v4'
 const developmentOnly = !studentIdMode
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
