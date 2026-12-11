@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app'
-import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, setPersistence, inMemoryPersistence } from 'firebase/auth'
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, setPersistence, inMemoryPersistence, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { getFirestore, doc, getDoc, getDocs, collection, runTransaction, serverTimestamp } from 'firebase/firestore'
 
 export type RoleId = 'historian' | 'strategist' | 'explorer' | 'guardian'
@@ -83,12 +83,22 @@ export async function loginStudent(email?: string,password?: string) {
       if(!roster.exists()||roster.data().active!==true||roster.data().studentId!==id) throw new Error('Account not approved')
       const data=await readStudent(user.uid)
       if(!data.player||!data.section) throw new Error('Missing profile')
-      return {uid:user.uid,anonymous:false,data}
+      return {uid:user.uid,anonymous:false,data,mustChangePassword:roster.data().mustChangePassword!==false}
     } catch(e){await signOut(auth);throw e}
   }
   const user = email && password ? (await signInWithEmailAndPassword(auth,email.trim(),password)).user :
     auth.currentUser ?? (await signInAnonymously(auth)).user
   return { uid:user.uid, anonymous:user.isAnonymous, data:await readStudent(user.uid) }
+}
+export async function changeStudentPassword(current:string,next:string) {
+  const auth=await studentAuth(),user=auth.currentUser
+  if(!studentIdMode||!user||!user.email)throw new Error('Student login required')
+  if(next.length<8||next.length>128||!next.trim()||next===current)throw new Error('Choose a different password with 8–128 characters')
+  await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,current))
+  const token=await user.getIdToken(true)
+  const response=await fetch('/api/student-accounts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'changeOwnPassword',newPassword:next})})
+  if(!response.ok)throw new Error('Password change not confirmed. Try signing in again or contact your teacher.')
+  await signOut(auth)
 }
 export async function logoutStudent() { await signOut(await studentAuth()) }
 export async function saveCampaign(uid:string, value:Campaign):Promise<Campaign> {
