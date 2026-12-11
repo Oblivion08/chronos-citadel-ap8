@@ -376,6 +376,8 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
   const [term,setTerm] = useState<Term>(1)
   const [monitor,setMonitor] = useState(false)
   const [manage,setManage] = useState(false)
+  const [guard,setGuard]=useState<'busy'|'unsaved'|'clear'>('clear')
+  const canLeave=()=>guard==='busy'?false:guard==='unsaved'?window.confirm('New student credentials have not been exported. Leaving will erase them. Continue?'):true
   const [accountRequest,setAccountRequest] = useState<((body:unknown)=>Promise<any>)|null>(null)
   const login = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -407,15 +409,16 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     } finally { setBusy(false) }
   }
   const endSession = async () => {
+    if(!canLeave())return
     if (logout) { try { await logout() } catch { /* discard local teacher view */ } }
     setAuthorized(false); onExit()
   }
   if (authorized) return <main className="app-shell">
     <nav aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
-      {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&!manage&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false);setManage(false)}}>TERM {n}</button>)}
-      <button style={termButton} onClick={()=>{setMonitor(true);setManage(false)}}>Student Monitoring</button>{studentIdMode&&accountRequest&&<button style={termButton} onClick={()=>{setManage(true);setMonitor(false)}}>Manage Students</button>}<button style={termButton} onClick={endSession}>Logout</button>
+      {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&!manage&&term===n?'#83631c':'#182b50'}} disabled={guard==='busy'} onClick={()=>{if(!canLeave())return;setTerm(n as Term);setMonitor(false);setManage(false)}}>TERM {n}</button>)}
+      <button style={termButton} disabled={guard==='busy'} onClick={()=>{if(!canLeave())return;setMonitor(true);setManage(false)}}>Student Monitoring</button>{studentIdMode&&accountRequest&&<button style={termButton} onClick={()=>{setManage(true);setMonitor(false)}}>Manage Students</button>}<button style={termButton} disabled={guard==='busy'} onClick={endSession}>Logout</button>
     </nav>
-    {manage&&accountRequest?<ManageStudents request={accountRequest}/>:monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
+    {manage&&accountRequest?<ManageStudents request={accountRequest} onGuard={setGuard}/>:monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
   </main>
   return <main className="gate"><section className="gate-card">
     <p className="eyebrow">CHRONOS CITADEL • TEACHER ACCESS</p><h2 style={{ fontSize: '2rem', margin: '0 0 12px' }}>Teacher Login</h2>
