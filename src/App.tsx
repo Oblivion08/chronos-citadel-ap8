@@ -523,13 +523,18 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
   const [error,setError] = useState('')
   const [section,setSection] = useState('')
   const [search,setSearch] = useState('')
+  const [includeDemo,setIncludeDemo] = useState(false)
+  const attempted=(r:StudentRow)=>[1,2,3].some(t=>Object.keys(r.terms[t as Term].scores).length>0||r.terms[t as Term].completed.length>0)
+  const gates=(r:StudentRow)=>r.terms[1].completed.length+r.terms[2].completed.length+r.terms[3].completed.length
+  const eligible=rows.filter(r=>includeDemo||!r.studentId?.startsWith('DEMO-'))
+  const summaries=sections.map(name=>{const group=eligible.filter(r=>r.section===name);const started=group.filter(attempted).length;return {name,total:group.length,started,inactive:group.filter(r=>r.active===false).length,terms:([1,2,3] as Term[]).map(t=>group.length?Math.round(group.reduce((sum,r)=>sum+r.terms[t].completed.length,0)/(group.length*campaigns[t].length)*100):0)}})
   async function refresh() {
     if(!readStudents) return
     setBusy(true); setError('')
     try { setRows(await readStudents()) } catch { setError('Hindi mabasa ang records. Suriin ang teacher access at Firestore rules.') } finally { setBusy(false) }
   }
   useEffect(()=>{void refresh()},[readStudents])
-  const filtered = rows.filter(r=>(!section||r.section===section)&&r.player.toLowerCase().includes(search.toLowerCase()))
+  const filtered = eligible.filter(r=>(!section||r.section===section)&&(r.player+' '+(r.studentId||'')).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>(a.studentId||a.player).localeCompare(b.studentId||b.player))
   const completed = filtered.reduce((n,r)=>n+r.terms[1].completed.length+r.terms[2].completed.length+r.terms[3].completed.length,0)
   function bestAccuracy(r:StudentRow) {
     const scores = [...Object.values(r.terms[1].scores),...Object.values(r.terms[2].scores),...Object.values(r.terms[3].scores)]
@@ -538,19 +543,21 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
   function exportReport() {
     // Neutralize spreadsheet formula prefixes from untrusted names.
     const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replaceAll('"','""')+'"'
-    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Term 3 gates','Stars','Coins','Best-score accuracy',...Array.from({length:10},(_,i)=>'T1 Week '+(i+1)),...['1','2','3','4','5','6–7','8','9','10'].map(w=>'T2 Week '+w),...term3Weeks.map(w=>'T3 Week '+w)],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[3].completed.length,r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r),...Array.from({length:10},(_,i)=>r.terms[1].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[2].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[3].scores[i+1]??'')])]
+    const lines = [['Student ID','Name','Section','Account status','Learning status','Role','Term 1 gates','Term 2 gates','Term 3 gates','Stars','Coins','Best-score accuracy',...Array.from({length:10},(_,i)=>'T1 Week '+(i+1)),...['1','2','3','4','5','6–7','8','9','10'].map(w=>'T2 Week '+w),...term3Weeks.map(w=>'T3 Week '+w)],...filtered.map(r=>[r.studentId||'',r.player,r.section,r.active===false?'Inactive':'Active',attempted(r)?(gates(r)===28?'Completed':'In progress'):'Not started',r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[3].completed.length,r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r),...Array.from({length:10},(_,i)=>r.terms[1].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[2].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[3].scores[i+1]??'')])]
     const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
     const a=document.createElement('a');a.href=url;a.download='chronos-formative-progress.csv';a.click();URL.revokeObjectURL(url)
   }
-  return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">FORMATIVE LEARNING ANALYTICS</p><h2>Student Monitoring</h2><p>Hindi ito academic grades. Best-score accuracy ay batay sa pinakamataas na score sa bawat nasubukang gate, kasama ang paggamit ng powers.</p></div></div>
+  return <section className="map-page rpg-admin"><div className="hero-panel"><div><p className="eyebrow">FORMATIVE LEARNING ANALYTICS</p><h2>Student Monitoring</h2><p>Hindi ito academic grades. Best-score accuracy ay batay sa pinakamataas na score sa bawat nasubukang gate, kasama ang paggamit ng powers.</p></div></div>
   {!readStudents?<p className="hint">Demo mode: walang totoong student records. Mag-login gamit ang approved Firebase teacher account sa production.</p>:<>
-    <div style={{display:'flex',gap:10,flexWrap:'wrap',margin:'20px 0'}}>
-      <select value={section} onChange={e=>setSection(e.target.value)} style={termButton}><option value="">All sections</option>{[...new Set(rows.map(r=>r.section))].sort().map(item=><option key={item}>{item}</option>)}</select>
-      <input placeholder="Search student" value={search} onChange={e=>setSearch(e.target.value)} style={termButton}/>
-      <button style={termButton} disabled={busy} onClick={refresh}>Refresh</button><button style={termButton} disabled={!filtered.length||busy} onClick={exportReport}>Export CSV</button>
+    <div className="rpg-admin-stats">{[[eligible.length,'Registered learners'],[eligible.filter(attempted).length,'Started'],[eligible.filter(r=>!attempted(r)).length,'Not started'],[eligible.filter(r=>r.active===false).length,'Inactive accounts']].map(([n,label])=><article key={label}><b>{n}</b><small>{label}</small></article>)}</div>
+    <section className="rpg-admin-panel"><h3>Section progress summaries</h3><p className="hint">Completion includes all registered learners, even those who have not started. DEMO accounts are excluded by default.</p><div style={{overflowX:'auto'}}><table><thead><tr>{['Section','Registered','Started','Not started','Inactive','Term 1','Term 2','Term 3'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{summaries.map(g=><tr key={g.name}><td>{g.name}</td><td>{g.total}</td><td>{g.started}</td><td>{g.total-g.started}</td><td>{g.inactive}</td>{g.terms.map((v,k)=><td key={k}>{g.total?v+'%':'—'}</td>)}</tr>)}</tbody></table></div></section>
+    <div className="rpg-admin-toolbar">
+      <select value={section} onChange={e=>setSection(e.target.value)} style={termButton}><option value="">All sections</option>{sections.map(item=><option key={item}>{item}</option>)}</select>
+      <input placeholder="Search ID or name" value={search} onChange={e=>setSearch(e.target.value)} style={termButton}/>
+      <label className="rpg-admin-check"><input type="checkbox" checked={includeDemo} onChange={e=>setIncludeDemo(e.target.checked)}/> Include DEMO accounts</label><button style={termButton} disabled={busy} onClick={refresh}>Refresh</button><button style={termButton} disabled={!filtered.length||busy} onClick={exportReport}>Export CSV</button>
     </div><p>{busy?'Loading…':filtered.length+' student accounts'} · {filtered.length?Math.round(completed/(filtered.length*28)*100):0}% gates completed</p>
     {error&&<p role="alert" style={{color:'#ffb2b9'}}>{error}</p>}
-    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Term 3','Stars','Coins','Best-score accuracy'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[3].completed.length+'/9',r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r)].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student ID','Student','Section','Account','Learning status','Role','Term 1','Term 2','Term 3','Stars','Coins','Best-score accuracy'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.studentId||'—',r.player,r.section,r.active===false?'Inactive':'Active',attempted(r)?(gates(r)===28?'Completed':'In progress'):'Not started',roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[3].completed.length+'/9',r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r)].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
     {!busy&&!filtered.length&&<p className="hint">Wala pang records sa napiling filter.</p>}
   </>}</section>
 }
