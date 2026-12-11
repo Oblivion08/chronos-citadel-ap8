@@ -29,8 +29,8 @@ export default async function handler(req,res){
       if(!Array.isArray(rows)||!rows.length||rows.length>10)return res.status(400).json({error:'Use batches of 1–10 students'});
       const seen=new Set();
       for(const r of rows){
-        const prefix=prefixes[r.section];
-        if(r.section!=='DEMO'||!prefix||typeof r.studentId!=='string'||!new RegExp('^'+prefix+'-[0-9]{3}$').test(r.studentId)||seen.has(r.studentId)||typeof r.player!=='string'||!r.player.trim()||r.player.trim().length>100)return res.status(400).json({error:'Pilot mode: DEMO section only; check duplicate or invalid student data'});
+        const prefix=Object.hasOwn(prefixes,r.section)?prefixes[r.section]:null;
+        if(!prefix||typeof r.studentId!=='string'||!new RegExp('^'+prefix+'-[0-9]{3}$').test(r.studentId)||seen.has(r.studentId)||typeof r.player!=='string'||!r.player.trim()||r.player.trim().length>100)return res.status(400).json({error:'Check section, duplicate IDs or invalid student data'});
         seen.add(r.studentId);
       }
       const results=[];
