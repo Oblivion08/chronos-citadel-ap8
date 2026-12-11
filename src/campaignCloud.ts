@@ -6,7 +6,7 @@ export type RoleId = 'historian' | 'strategist' | 'explorer' | 'guardian'
 export type Term = 1 | 2 | 3
 export type TermProgress = { stars: number; coins: number; completed: number[]; scores: Record<number, number> }
 export type Campaign = { player: string; section: string; role: RoleId | null; terms: Record<Term, TermProgress> }
-export type StudentRow = Campaign & { uid: string }
+export type StudentRow = Campaign & { uid: string; studentId?: string; active?: boolean }
 export const blankTerm = (): TermProgress => ({ stars: 0, coins: 0, completed: [], scores: {} })
 export const blankCampaign = (): Campaign => ({ player: '', section: '', role: null, terms: { 1: blankTerm(), 2: blankTerm(), 3: blankTerm() } })
 const roles = ['historian', 'strategist', 'explorer', 'guardian']
@@ -120,7 +120,10 @@ export async function loginTeacher(email:string,password:string) {
     accountRequest: async (body:unknown) => { const token=await credential.user.getIdToken();const response=await fetch('/api/student-accounts',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Account operation failed');return result },
     students: async ():Promise<StudentRow[]> => {
       const snapshot = await getDocs(collection(db,campaignCollection))
-      return snapshot.docs.map(item=>({uid:item.id,...normalizeCampaign(item.data())})).filter(item=>item.player)
+      if (!studentIdMode) return snapshot.docs.map(item=>({uid:item.id,...normalizeCampaign(item.data())})).filter(item=>item.player)
+      const roster=await getDocs(collection(db,'studentRosterV4'))
+      const progress=new Map(snapshot.docs.map(item=>[item.id,normalizeCampaign(item.data())]))
+      return roster.docs.map(item=>{const r=item.data();return {...(progress.get(item.id)||blankCampaign()),uid:item.id,player:String(r.player||''),section:String(r.section||''),studentId:String(r.studentId||''),active:r.active===true}}).filter(item=>item.player)
     }
   }
 }
