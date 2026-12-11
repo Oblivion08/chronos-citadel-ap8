@@ -34,20 +34,27 @@ const config = {
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
+export const studentIdMode = import.meta.env.VITE_ENABLE_STUDENT_IDS === 'true'
+const campaignCollection = studentIdMode ? 'campaignPlayersV4' : 'campaignPlayers'
 export const configured = Boolean(config.apiKey && config.projectId && config.appId)
 function app(name?: string) {
   if (!configured) throw new Error('Firebase configuration missing')
   return getApps().find(item => item.name === (name ?? '[DEFAULT]')) ?? (name ? initializeApp(config,name) : initializeApp(config))
 }
 async function studentAuth() {
-  const auth = getAuth(app())
+  const auth = getAuth(app(studentIdMode ? 'chronos-student-v4' : undefined))
   await auth.authStateReady()
   return auth
 }
 async function readStudent(uid: string): Promise<Campaign> {
-  const db = getFirestore(app())
-  const snapshot = await getDoc(doc(db,'campaignPlayers',uid))
+  const db = getFirestore(app(studentIdMode ? 'chronos-student-v4' : undefined))
+  const snapshot = await getDoc(doc(db,campaignCollection,uid))
   if (snapshot.exists()) return normalizeCampaign(snapshot.data())
+  if (studentIdMode) {
+    const roster = await getDoc(doc(db,'studentRosterV4',uid))
+    if (!roster.exists() || roster.data().active !== true) throw new Error('Account not approved')
+    const p=roster.data();return normalizeCampaign({player:p.player,section:p.section})
+  }
   // Read-only migration of this UID's old Term 1 record. Never delete old records.
   try {
     const legacy = await getDoc(doc(db,'players',uid))
@@ -65,6 +72,20 @@ export async function resumeStudent() {
 }
 export async function loginStudent(email?: string,password?: string) {
   const auth = await studentAuth()
+  if (studentIdMode) {
+    const id=(email||'').trim().toUpperCase()
+    if (!/^(DEMO|AB|IS|MO|EZ|IA)-[0-9]{3}$/.test(id) || !password) throw new Error('Invalid login')
+    await setPersistence(auth,inMemoryPersistence)
+    const user=(await signInWithEmailAndPassword(auth,id.toLowerCase()+'@students.chronos.invalid',password)).user
+    try {
+      const db=getFirestore(auth.app)
+      const roster=await getDoc(doc(db,'studentRosterV4',user.uid))
+      if(!roster.exists()||roster.data().active!==true||roster.data().studentId!==id) throw new Error('Account not approved')
+      const data=await readStudent(user.uid)
+      if(!data.player||!data.section) throw new Error('Missing profile')
+      return {uid:user.uid,anonymous:false,data}
+    } catch(e){await signOut(auth);throw e}
+  }
   const user = email && password ? (await signInWithEmailAndPassword(auth,email.trim(),password)).user :
     auth.currentUser ?? (await signInAnonymously(auth)).user
   return { uid:user.uid, anonymous:user.isAnonymous, data:await readStudent(user.uid) }
@@ -73,8 +94,8 @@ export async function logoutStudent() { await signOut(await studentAuth()) }
 export async function saveCampaign(uid:string, value:Campaign):Promise<Campaign> {
   const auth = await studentAuth()
   if (auth.currentUser?.uid !== uid) throw new Error('Session changed')
-  const db = getFirestore(app())
-  const ref = doc(db,'campaignPlayers',uid)
+  const db = getFirestore(app(studentIdMode ? 'chronos-student-v4' : undefined))
+  const ref = doc(db,campaignCollection,uid)
   return runTransaction(db,async transaction => {
     const snapshot = await transaction.get(ref)
     const old = snapshot.exists() ? normalizeCampaign(snapshot.data()) : blankCampaign()
@@ -97,7 +118,7 @@ export async function loginTeacher(email:string,password:string) {
   return {
     logout: () => signOut(auth),
     students: async ():Promise<StudentRow[]> => {
-      const snapshot = await getDocs(collection(db,'campaignPlayers'))
+      const snapshot = await getDocs(collection(db,campaignCollection))
       return snapshot.docs.map(item=>({uid:item.id,...normalizeCampaign(item.data())})).filter(item=>item.player)
     }
   }
