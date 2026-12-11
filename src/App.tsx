@@ -30,7 +30,7 @@ const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-cit
 const cloudDemo = !developmentOnly && window.location.hostname === 'chronos-citadel-demo.vercel.app' && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 const localDemo = !studentIdMode && (developmentOnly || !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'))
 // Only the authorized public demo hostname enables student cloud saves; other previews stay local.
-const teacherAuthTest = import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const teacherAuthTest = true // Keep approved teacher authentication independent of student ID rollout
 const teacherDemo = localDemo && !teacherAuthTest
 function readDemo(): Campaign {
   try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
@@ -181,7 +181,7 @@ export default function App() {
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
-    {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Local demo mode</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
+    {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Student practice (device-only saving)</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
     {cloudDemo && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
     {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="DEMO-001" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng guro. Mag-logout bago ipagamit ang device sa iba. Kung nakalimutan ang password, makipag-ugnayan sa guro.</p>{!configured&&<p role="alert">Firebase configuration required.</p>}</form> : <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
@@ -382,7 +382,6 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     if (busy) return
     setBusy(true); setError('')
     try {
-      if (developmentOnly) throw new Error('Use local preview')
       if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
       setLogout(() => teacher.logout); setReadStudents(()=>teacher.students);setAccountRequest(()=>teacher.accountRequest); setPassword(''); setAuthorized(true)
@@ -424,12 +423,12 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     <form onSubmit={login}>
       <label>Teacher email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      <button className="primary" disabled={developmentOnly || busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
+      <button className="primary" disabled={busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
     </form>
     {teacherDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
     {teacherAuthTest && <p className="hint">Approved teacher account required. Reporting is read-only.</p>}
     {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
-    {(developmentOnly || teacherDemo) && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
+    {teacherDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
     <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
   </section></main>
 }
