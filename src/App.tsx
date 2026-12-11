@@ -357,7 +357,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     if (busy) return
     setBusy(true); setError('')
     try {
-      if (developmentOnly) { setAuthorized(true); setPassword(''); return }
+      if (developmentOnly) throw new Error('Use local preview')
       if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
       setLogout(() => teacher.logout); setReadStudents(()=>teacher.students); setPassword(''); setAuthorized(true)
@@ -382,12 +382,12 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     <form onSubmit={login}>
       <label>Teacher email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
       <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
-      <button className="primary" disabled={busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
+      <button className="primary" disabled={developmentOnly || busy || teacherDemo || !configured} type="submit">{busy ? 'Nagla-login…' : 'MAG-LOGIN'}</button>
     </form>
     {teacherDemo && <p className="hint">Demo mode lamang. Walang access sa totoong student records.</p>}
     {teacherAuthTest && <p className="hint">Approved teacher account required. Reporting is read-only.</p>}
     {error && <p role="alert" style={{ color: '#ffb2b9' }}>{error}</p>}
-    {teacherDemo && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
+    {(developmentOnly || teacherDemo) && <button type="button" onClick={() => setAuthorized(true)} style={{ marginTop: 16, padding: '12px 18px', width: '100%', borderRadius: 12, border: '1px solid #72dfbb', background: '#17473e', color: '#fff', fontWeight: 900 }}>OPEN TEACHER DEMO (PREVIEW ONLY)</button>}
     <button className="back" type="button" disabled={busy} onClick={onExit} style={{ marginTop: 24 }}>← Student Login</button>
   </section></main>
 }
@@ -405,10 +405,25 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [quizDone, setQuizDone] = useState(false)
+  const [previewRole,setPreviewRole] = useState<RoleId>('historian')
+  const [usedPower,setUsedPower] = useState(false)
+  const [hiddenChoice,setHiddenChoice] = useState<number|null>(null)
+  const [guardianReady,setGuardianReady] = useState(false)
+  const [powerNote,setPowerNote] = useState('')
+  const [reviewOpen,setReviewOpen] = useState(false)
+  const clearPower = () => {setHiddenChoice(null);setGuardianReady(false);setPowerNote('');setReviewOpen(false)}
   const level = levels[index]
+  const activatePreviewPower = () => {
+    if(usedPower || picked !== null) return
+    const q=level.questions[question];setUsedPower(true)
+    if(previewRole==='historian'){setReviewOpen(true);setPowerNote('Historical Archive: Balikan ang aralin.')}
+    else if(previewRole==='strategist'){setHiddenChoice(q.choices.findIndex((_,i)=>i!==q.answer));setPowerNote('Eliminate: Inalis ang maling pagpipilian.')}
+    else if(previewRole==='explorer'){const a=q.choices[q.answer].trim();setPowerNote('Chrono Compass: Unang titik '+a.charAt(0).toUpperCase()+'; '+a.split(/\s+/).length+' salita.')}
+    else {setGuardianReady(true);setPowerNote('Second Chance: Aktibo!')}
+  }
   const open = (next: TeacherView) => {
     setView(next); setMiniPicks([]); setMiniDone(false); setAttempt(a => a + 1)
-    setQuestion(0); setPicked(null); setScore(0); setQuizDone(false)
+    setQuestion(0); setPicked(null); setScore(0); setQuizDone(false);setUsedPower(false);clearPower()
   }
   const tabs: { id: TeacherView; label: string }[] = [
     { id: 'overview', label: 'Overview' }, { id: 'comic', label: '📖 Comic' },
@@ -446,14 +461,16 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
               if (next.length === level.orderItems.length) setMiniDone(true)
             }} onBack={() => open('overview')} onComplete={() => setMiniDone(true)} muted={true} />}
         </div>}
+        {view === 'quiz' && <label style={{display:'block',marginTop:16}}>Test character: <select value={previewRole} style={termButton} onChange={e=>{setPreviewRole(e.target.value as RoleId);open('quiz')}}>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
         {view === 'quiz' && (quizDone ? <div style={{ marginTop: 18 }}><h3>Preview Result: {score}/{level.questions.length}</h3><p>Hindi ito naitala bilang student score.</p><button style={control(false)} onClick={() => open('quiz')}>Subukan Muli</button> <button style={control(true)} onClick={() => open('answers')}>Tingnan ang Answer Key</button></div> :
           <Quiz level={level} number={question} score={score} picked={picked} select={i => {
-            if (picked !== null) return
-            setPicked(i); if (i === level.questions[question].answer) setScore(value => value + 1)
+            if (picked !== null || i===hiddenChoice || reviewOpen) return
+            if(guardianReady && i!==level.questions[question].answer){setGuardianReady(false);setHiddenChoice(i);setPowerNote('Second Chance: Pumili muli.');return}
+            setGuardianReady(false);setPicked(i); if (i === level.questions[question].answer) setScore(value => value + 1)
           }} next={() => {
             if (question + 1 === level.questions.length) setQuizDone(true)
-            else { setQuestion(q => q + 1); setPicked(null) }
-          }} usedPower={false} activatePower={() => {}} hiddenChoice={null} powerNote="" reviewOpen={false} closeReview={() => {}} />)}
+            else { setQuestion(q => q + 1); setPicked(null);clearPower() }
+          }} role={roles.find(r=>r.id===previewRole)} usedPower={usedPower} activatePower={activatePreviewPower} hiddenChoice={hiddenChoice} powerNote={powerNote} reviewOpen={reviewOpen} closeReview={()=>setReviewOpen(false)} />)}
       </section>
     </div>
   </main>
@@ -624,15 +641,16 @@ function Quiz({ level, number, score, picked, select, next, role, usedPower, act
     {role && <section style={{ margin: '16px 0', padding: 16, borderRadius: 14, background: '#121f43', border: '1px solid ' + role.color }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
         <div><strong style={{ color: role.color }}>{role.icon} {role.name}</strong><p style={{ margin: '4px 0', fontSize: '.85rem' }}>{role.detail}</p></div>
-        <button type="button" disabled={usedPower || picked !== null} onClick={activatePower} style={{ padding: '10px 14px', borderRadius: 10, background: role.color, color: '#101936', border: 0, fontWeight: 900, opacity: usedPower || picked !== null ? .55 : 1 }}>{usedPower ? 'Power Used' : role.power + ' • 1/1'}</button>
+        <button type="button" disabled={usedPower || picked !== null} onClick={activatePower} style={{ padding: '10px 14px', borderRadius: 10, background: role.color, color: '#101936', border: 0, fontWeight: 900, opacity: usedPower || picked !== null ? .55 : 1 }}>{usedPower ? 'POWER USED • 0/1' : '⚡ ACTIVATE ' + role.power.toUpperCase() + ' • 1/1'}</button>
       </div>
+      <p style={{fontSize:'.8rem',margin:'10px 0 4px'}}>POWER ENERGY • {usedPower?0:100}%</p><div role="progressbar" aria-label="Power energy" aria-valuenow={usedPower?0:100} aria-valuemin={0} aria-valuemax={100} style={{height:8,background:'#283655',borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:usedPower?'0%':'100%',background:role.color,transition:'width .3s'}}/></div><p className="hint">Gamitin bago pumili ng sagot. Isang power bawat Boss Battle.</p>
       {powerNote && <p role="status" style={{ margin: '10px 0 0', color: role.color }}>{powerNote}</p>}
     </section>}
     {reviewOpen && <div className="comic-modal" role="dialog" aria-modal="true" aria-label="Historical Archive"><div><button className="close" onClick={closeReview} aria-label="Isara ang comic">×</button><img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} /><button className="primary" onClick={closeReview}>BUMALIK SA TANONG</button></div></div>}
     <section className="question-card"><div className="boss-avatar">{level.icon}</div><p className="eyebrow">CHRONOS QUESTION</p><h2>{q.prompt}</h2>
       <div className="choices">{q.choices.map((choice, i) => {
         const state = picked === null ? '' : i === q.answer ? 'correct' : i === picked ? 'wrong' : 'dim'
-        return <button className={state} disabled={hiddenChoice === i || picked !== null} style={hiddenChoice === i ? { opacity: .35, textDecoration: 'line-through' } : undefined} onClick={() => select(i)} key={choice}><span>{String.fromCharCode(65 + i)}</span>{hiddenChoice === i ? 'Inalis na pagpipilian' : choice}</button>
+        return <button className={state} disabled={hiddenChoice === i || picked !== null || reviewOpen} style={hiddenChoice === i ? { opacity: .35, textDecoration: 'line-through' } : undefined} onClick={() => select(i)} key={choice}><span>{String.fromCharCode(65 + i)}</span>{hiddenChoice === i ? 'Inalis na pagpipilian' : choice}</button>
       })}</div>
       {picked !== null && <div className={picked === q.answer ? 'feedback good' : 'feedback bad'}><b>{picked === q.answer ? 'Tama! Nadagdagan ang iyong Chrono Energy.' : 'Hindi iyon ang tamang sagot.'}</b><p>{q.explanation}</p><button onClick={next}>{number === level.questions.length - 1 ? 'Tingnan ang Resulta' : 'Susunod na Tanong'} →</button></div>}
     </section>
