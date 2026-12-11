@@ -3,12 +3,12 @@ import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut, setPer
 import { getFirestore, doc, getDoc, getDocs, collection, runTransaction, serverTimestamp } from 'firebase/firestore'
 
 export type RoleId = 'historian' | 'strategist' | 'explorer' | 'guardian'
-export type Term = 1 | 2
+export type Term = 1 | 2 | 3
 export type TermProgress = { stars: number; coins: number; completed: number[]; scores: Record<number, number> }
 export type Campaign = { player: string; section: string; role: RoleId | null; terms: Record<Term, TermProgress> }
 export type StudentRow = Campaign & { uid: string }
 export const blankTerm = (): TermProgress => ({ stars: 0, coins: 0, completed: [], scores: {} })
-export const blankCampaign = (): Campaign => ({ player: '', section: '', role: null, terms: { 1: blankTerm(), 2: blankTerm() } })
+export const blankCampaign = (): Campaign => ({ player: '', section: '', role: null, terms: { 1: blankTerm(), 2: blankTerm(), 3: blankTerm() } })
 const roles = ['historian', 'strategist', 'explorer', 'guardian']
 const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
 function normalizeTerm(value: any, gates: number): TermProgress {
@@ -20,7 +20,7 @@ function normalizeTerm(value: any, gates: number): TermProgress {
 export function normalizeCampaign(value: any): Campaign {
   return { player: typeof value?.player === 'string' ? value.player.slice(0, 100) : '', section: typeof value?.section === 'string' ? value.section.slice(0, 40) : '',
     role: roles.includes(value?.role) ? value.role as RoleId : null,
-    terms: { 1: normalizeTerm(value?.terms?.[1], 10), 2: normalizeTerm(value?.terms?.[2], 9) } }
+    terms: { 1: normalizeTerm(value?.terms?.[1], 10), 2: normalizeTerm(value?.terms?.[2], 9), 3: normalizeTerm(value?.terms?.[3], 9) } }
 }
 function mergeTerm(a: TermProgress, b: TermProgress): TermProgress {
   const scores = { ...a.scores }
@@ -79,7 +79,7 @@ export async function saveCampaign(uid:string, value:Campaign):Promise<Campaign>
     const snapshot = await transaction.get(ref)
     const old = snapshot.exists() ? normalizeCampaign(snapshot.data()) : blankCampaign()
     const next:Campaign = { player:old.player || value.player, section:old.section || value.section, role:old.role || value.role,
-      terms:{1:mergeTerm(old.terms[1],value.terms[1]),2:mergeTerm(old.terms[2],value.terms[2])} }
+      terms:{1:mergeTerm(old.terms[1],value.terms[1]),2:mergeTerm(old.terms[2],value.terms[2]),3:mergeTerm(old.terms[3],value.terms[3])} }
     transaction.set(ref,{...next,updatedAt:serverTimestamp()})
     return next
   })
