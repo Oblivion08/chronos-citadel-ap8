@@ -37,6 +37,38 @@ service cloud.firestore {
         && (resource.data.role == null || request.resource.data.role == resource.data.role);
       allow delete: if false;
     }
+    // V4 pilot: independent from legacy progress. Roster is administrator-managed.
+    function approvedStudentV4(uid) {
+      return owner(uid)
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && exists(/databases/$(database)/documents/studentRosterV4/$(uid))
+        && get(/databases/$(database)/documents/studentRosterV4/$(uid)).data.active == true;
+    }
+    function validCampaignV4(p, uid) {
+      let roster = get(/databases/$(database)/documents/studentRosterV4/$(uid)).data;
+      return p.keys().hasAll(['player','section','role','terms','updatedAt'])
+        && p.keys().hasOnly(['player','section','role','terms','updatedAt'])
+        && p.player == roster.player && p.section == roster.section
+        && p.player is string && p.player.size() > 0 && p.player.size() <= 100
+        && p.section in ['8-ABRAHAM','8-ISAAC','8-MOSES','8-EZEKIEL','8-ISAIAH','9-JEREMIAH']
+        && (p.role == null || p.role in ['historian','strategist','explorer','guardian'])
+        && p.terms is map && p.terms.keys().hasAll(['1','2','3']) && p.terms.keys().hasOnly(['1','2','3'])
+        && validTerm(p.terms['1'],30,10) && validTerm(p.terms['2'],27,9) && validTerm(p.terms['3'],27,9)
+        && p.updatedAt == request.time;
+    }
+    match /studentRosterV4/{uid} {
+      allow get: if owner(uid) || teacher();
+      allow list: if teacher();
+      allow create, update, delete: if false;
+    }
+    match /campaignPlayersV4/{uid} {
+      allow get: if approvedStudentV4(uid) || teacher();
+      allow list: if teacher();
+      allow create: if approvedStudentV4(uid) && !teacher() && validCampaignV4(request.resource.data,uid);
+      allow update: if approvedStudentV4(uid) && !teacher() && validCampaignV4(request.resource.data,uid)
+        && (resource.data.role == null || request.resource.data.role == resource.data.role);
+      allow delete: if false;
+    }
     // Membership documents must be created in the Firebase console by an administrator.
     match /teachers/{uid} {
       allow get: if owner(uid);
@@ -44,7 +76,8 @@ service cloud.firestore {
     }
     // Legacy Term 1 collection. Preserve any existing legacy rules when integrating.
     match /players/{uid} {
-      allow read, write: if owner(uid);
+      allow read, create, update: if owner(uid);
+      allow delete: if false;
     }
   }
 }
