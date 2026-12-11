@@ -386,8 +386,25 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
       if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
       setLogout(() => teacher.logout); setReadStudents(()=>teacher.students);setAccountRequest(()=>teacher.accountRequest); setPassword(''); setAuthorized(true)
-    } catch {
-      setError('Hindi makapag-login. Tiyaking tama ang credentials at naka-configure ang approved teacher account.')
+    } catch (cause) {
+      const code = typeof cause === 'object' && cause !== null && 'code' in cause ? String(cause.code) : '';
+      const hints: Record<string,string> = {
+        'auth/invalid-credential':'Hindi tinanggap ang email o password.',
+        'auth/wrong-password':'Hindi tinanggap ang email o password.',
+        'auth/user-not-found':'Hindi tinanggap ang email o password.',
+        'auth/invalid-api-key':'Suriin ang VITE_FIREBASE_API_KEY sa Vercel.',
+        'auth/api-key-not-valid':'Suriin ang Firebase Web API key.',
+        'auth/operation-not-allowed':'Suriin kung enabled ang Email/Password provider.',
+        'auth/unauthorized-domain':'Suriin ang Firebase authorized domains.',
+        'auth/network-request-failed':'Hindi makakonekta sa Firebase.',
+        'auth/too-many-requests':'Masyadong maraming login attempts. Subukan mamaya.',
+        'auth/user-disabled':'Disabled ang account.',
+        'permission-denied':'Hindi pinayagan ng Firestore ang teacher profile read.',
+        'unavailable':'Hindi available ang Firestore.'
+      };
+      const safeCode = /^(auth\/[a-z-]+|permission-denied|unavailable|failed-precondition|invalid-argument|internal|deadline-exceeded|unknown)$/.test(code) ? code : '';
+      const notApproved = cause instanceof Error && cause.message === 'Not approved';
+      setError(notApproved ? 'Teacher account authenticated, pero walang active teacher profile para sa UID.' : (hints[code] || 'Teacher login failed. Suriin ang Firebase configuration.') + (safeCode ? ' [' + safeCode + ']' : ''));
     } finally { setBusy(false) }
   }
   const endSession = async () => {
