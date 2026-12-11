@@ -4,7 +4,7 @@ type NewRow={studentId:string;player:string;section:string}
 type Result=NewRow&{password?:string;status?:string}
 const groups={'8-ABRAHAM':'AB','8-ISAAC':'IS','8-MOSES':'MO','8-EZEKIEL':'EZ','8-ISAIAH':'IA','8-JEREMIAH':'JE','DEMO':'DEMO'}
 export default function ManageStudents({request}:{request:(body:unknown)=>Promise<any>}){
- const [section,setSection]=useState<keyof typeof groups>('8-ABRAHAM')
+ const [section,setSection]=useState<keyof typeof groups>('DEMO')
  const [names,setNames]=useState('')
  const [start,setStart]=useState(1)
  const [rows,setRows]=useState<Row[]>([])
@@ -37,9 +37,9 @@ export default function ManageStudents({request}:{request:(body:unknown)=>Promis
   if(!window.confirm(action+' '+row.studentId+'?'))return
   setBusy(true);try{const r=await request({action,uid:row.uid});if(r.password)setResults(old=>[...old.filter(x=>x.studentId!==r.studentId),r]);const list=await request({action:'list'});setRows(list.rows);setStatus('Account updated. '+(r.password?'Export new password privately.':''))}catch(e){setStatus(String(e))}finally{setBusy(false)}
  }
- return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">CHRONOS ACADEMY • TEACHER ADMIN</p><h2>Manage Student Accounts</h2><p>Paste one full name per line from Excel. Assign stable IDs and create accounts in batches.</p></div></div>
+ return <section className="map-page"><div className="hero-panel"><div><p className="eyebrow">CHRONOS ACADEMY • TEACHER ADMIN</p><h2>Manage Student Accounts</h2><p>V4.1 PILOT — Dummy DEMO accounts only. Do not enter actual student names yet. Paste one test name per line.</p></div></div>
  <button disabled={busy} onClick={refresh}>Load / Refresh Roster</button><p role="status">{status}</p>
- <fieldset disabled={busy||!loaded}><legend>Bulk registration</legend><label>Section<select value={section} onChange={e=>setSection(e.target.value as keyof typeof groups)}>{Object.keys(groups).map(g=><option key={g}>{g}</option>)}</select></label>
+ <fieldset disabled={busy||!loaded}><legend>Bulk registration</legend><label>Section<select value={section} onChange={e=>setSection(e.target.value as keyof typeof groups)}>{Object.keys(groups).filter(g=>g==='DEMO').map(g=><option key={g}>{g}</option>)}</select></label>
  <label>First ID number<input type="number" min={1} max={999} value={start} onChange={e=>setStart(Number(e.target.value))}/></label>
  <label>Masterlist (one name per line)<textarea rows={8} value={names} onChange={e=>setNames(e.target.value)} placeholder="Paste the names from one Excel column"/></label>
  <p>{preview.length} accounts • {preview[0]?.studentId||'—'} to {preview.at(-1)?.studentId||'—'}</p>{duplicates&&<p>Some IDs already exist. Choose unused starting numbers.</p>}{invalid&&<p>Check duplicate names, length and ID range.</p>}
