@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
 import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
-const campaigns = { 1: term1Levels, 2: term2Levels }
-const weekLabel = (level: Level) => term2Levels.includes(level) ? (['1','2','3','4','5','6–7','8','9','10'][level.week-1] || String(level.week)) : String(level.week)
+import { levels as term3Levels } from './gameDataTerm3'
+const campaigns = { 1: term1Levels, 2: term2Levels, 3: term3Levels }
+const term3Weeks = ['1–2','3','4','5','6','7','8','9','10']
+const weekLabel = (level: Level) => term3Levels.includes(level) ? term3Weeks[level.week-1] : term2Levels.includes(level) ? (['1','2','3','4','5','6–7','8','9','10'][level.week-1] || String(level.week)) : String(level.week)
 import type { SavedProgress } from './firebase'
 
 type Screen = 'gate' | 'map' | 'level' | 'role' | 'order' | 'quiz' | 'result'
@@ -18,10 +20,11 @@ const roles: PlayerRole[] = [
 ]
 
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
-const localKey = 'chronos-unified-presentation-v1'
+const localKey = 'chronos-rpg-development-v4'
+const developmentOnly = true
 const isPreview = import.meta.env.VITE_VERCEL_ENV === 'preview' || /^chronos-citadel-ap8-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(window.location.hostname)
-const cloudDemo = window.location.hostname === 'chronos-citadel-demo.vercel.app' && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
-const localDemo = !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true')
+const cloudDemo = !developmentOnly && window.location.hostname === 'chronos-citadel-demo.vercel.app' && import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
+const localDemo = developmentOnly || !cloudDemo && (isPreview || import.meta.env.DEV || import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true')
 // Only the authorized public demo hostname enables student cloud saves; other previews stay local.
 const teacherAuthTest = import.meta.env.VITE_ENABLE_TEACHER_AUTH_TEST === 'true'
 const teacherDemo = localDemo && !teacherAuthTest
@@ -173,8 +176,8 @@ export default function App() {
   const progress:PlayerProgress = {...data.terms[term],player:data.player,section:data.section,role:data.role ?? undefined}
   return <CampaignGame key={term} term={term} switchTerm={setTerm} progress={progress} setProgress={updateProgress}
     cloud={localDemo?'local':error?'error':saving||dirty?'connecting':'cloud'}
-    totalStars={data.terms[1].stars+data.terms[2].stars} totalCoins={data.terms[1].coins+data.terms[2].coins}
-    totalCompleted={data.terms[1].completed.length+data.terms[2].completed.length}
+    totalStars={data.terms[1].stars+data.terms[2].stars+data.terms[3].stars} totalCoins={data.terms[1].coins+data.terms[2].coins+data.terms[3].coins}
+    totalCompleted={data.terms[1].completed.length+data.terms[2].completed.length+data.terms[3].completed.length}
     onExit={()=>{stopBackgroundMusic();setScreen('gate')}} />
 }
 
@@ -198,7 +201,7 @@ function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,tot
   const current = levels[active]
   const unlocked = Math.min(levels.length, Math.max(1, progress.completed.length + 1))
   const rank = useMemo(() => {
-    if (totalCompleted === 19) return 'Chronos Master'
+    if (totalCompleted === 28) return 'Chronos Master'
     if (totalCompleted >= 12) return 'Time Guardian'
     if (totalCompleted >= 6) return 'History Keeper'
     return 'Chronos Cadet'
@@ -323,7 +326,7 @@ function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,tot
       <header className="topbar">
         <button className="brand" onClick={() => go('map')}><span>⌛</span><b>CHRONOS CITADEL</b></button>
         <div className="stats">
-          <span title="Total Chrono Stars">⭐ {totalStars}/57</span>
+          <span title="Total Chrono Stars">⭐ {totalStars}/84</span>
           <span title="Total Chrono Coins">🪙 {totalCoins}</span>
           <button className="sound" onClick={() => setMuted(m => !m)} aria-label="Toggle sound">{muted ? '🔇' : '🔊'}</button>
         </div>
@@ -354,6 +357,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     if (busy) return
     setBusy(true); setError('')
     try {
+      if (developmentOnly) { setAuthorized(true); setPassword(''); return }
       if (teacherDemo) throw new Error('Demo only')
       const teacher = await loginTeacher(email,password)
       setLogout(() => teacher.logout); setReadStudents(()=>teacher.students); setPassword(''); setAuthorized(true)
@@ -367,7 +371,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
   }
   if (authorized) return <main className="app-shell">
     <nav aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
-      {[1,2].map(n=><button key={n} style={{...termButton,background:!monitor&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false)}}>TERM {n}</button>)}
+      {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&term===n?'#83631c':'#182b50'}} onClick={()=>{setTerm(n as Term);setMonitor(false)}}>TERM {n}</button>)}
       <button style={termButton} onClick={()=>setMonitor(true)}>Student Monitoring</button><button style={termButton} onClick={endSession}>Logout</button>
     </nav>
     {monitor?<StudentMonitor readStudents={readStudents}/>:<TeacherDashboard key={term} term={term} onExit={endSession}/>}
@@ -468,15 +472,15 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
   }
   useEffect(()=>{void refresh()},[readStudents])
   const filtered = rows.filter(r=>(!section||r.section===section)&&r.player.toLowerCase().includes(search.toLowerCase()))
-  const completed = filtered.reduce((n,r)=>n+r.terms[1].completed.length+r.terms[2].completed.length,0)
+  const completed = filtered.reduce((n,r)=>n+r.terms[1].completed.length+r.terms[2].completed.length+r.terms[3].completed.length,0)
   function bestAccuracy(r:StudentRow) {
-    const scores = [...Object.values(r.terms[1].scores),...Object.values(r.terms[2].scores)]
+    const scores = [...Object.values(r.terms[1].scores),...Object.values(r.terms[2].scores),...Object.values(r.terms[3].scores)]
     return scores.length ? Math.round(scores.reduce((sum,n)=>sum+n,0)/(scores.length*5)*100)+'%' : '—'
   }
   function exportReport() {
     // Neutralize spreadsheet formula prefixes from untrusted names.
-    const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'function RoleSelect(").replaceAll('"','""')+'"'
-    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Stars','Coins','Best-score accuracy',...Array.from({length:10},(_,i)=>'T1 Week '+(i+1)),...['1','2','3','4','5','6–7','8','9','10'].map(w=>'T2 Week '+w)],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins,bestAccuracy(r),...Array.from({length:10},(_,i)=>r.terms[1].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[2].scores[i+1]??'')])]
+    const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,m=>"'"+m).replaceAll('"','""')+'"'
+    const lines = [['Name','Section','Role','Term 1 gates','Term 2 gates','Term 3 gates','Stars','Coins','Best-score accuracy',...Array.from({length:10},(_,i)=>'T1 Week '+(i+1)),...['1','2','3','4','5','6–7','8','9','10'].map(w=>'T2 Week '+w),...term3Weeks.map(w=>'T3 Week '+w)],...filtered.map(r=>[r.player,r.section,r.role,r.terms[1].completed.length,r.terms[2].completed.length,r.terms[3].completed.length,r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r),...Array.from({length:10},(_,i)=>r.terms[1].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[2].scores[i+1]??''),...Array.from({length:9},(_,i)=>r.terms[3].scores[i+1]??'')])]
     const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
     const a=document.createElement('a');a.href=url;a.download='chronos-formative-progress.csv';a.click();URL.revokeObjectURL(url)
   }
@@ -486,9 +490,9 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
       <select value={section} onChange={e=>setSection(e.target.value)} style={termButton}><option value="">All sections</option>{[...new Set(rows.map(r=>r.section))].sort().map(item=><option key={item}>{item}</option>)}</select>
       <input placeholder="Search student" value={search} onChange={e=>setSearch(e.target.value)} style={termButton}/>
       <button style={termButton} disabled={busy} onClick={refresh}>Refresh</button><button style={termButton} disabled={!filtered.length||busy} onClick={exportReport}>Export CSV</button>
-    </div><p>{busy?'Loading…':filtered.length+' student accounts'} · {filtered.length?Math.round(completed/(filtered.length*19)*100):0}% gates completed</p>
+    </div><p>{busy?'Loading…':filtered.length+' student accounts'} · {filtered.length?Math.round(completed/(filtered.length*28)*100):0}% gates completed</p>
     {error&&<p role="alert" style={{color:'#ffb2b9'}}>{error}</p>}
-    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Stars','Coins','Best-score accuracy'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[1].stars+r.terms[2].stars,r.terms[1].coins+r.terms[2].coins,bestAccuracy(r)].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
+    <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Student','Section','Role','Term 1','Term 2','Term 3','Stars','Coins','Best-score accuracy'].map(t=><th style={{padding:10}} key={t}>{t}</th>)}</tr></thead><tbody>{filtered.map(r=><tr key={r.uid}>{[r.player,r.section,roles.find(x=>x.id===r.role)?.name||'Not selected',r.terms[1].completed.length+'/10',r.terms[2].completed.length+'/9',r.terms[3].completed.length+'/9',r.terms[1].stars+r.terms[2].stars+r.terms[3].stars,r.terms[1].coins+r.terms[2].coins+r.terms[3].coins,bestAccuracy(r)].map((v,i)=><td style={{padding:10,borderTop:'1px solid #52689d'}} key={i}>{v}</td>)}</tr>)}</tbody></table></div>
     {!busy&&!filtered.length&&<p className="hint">Wala pang records sa napiling filter.</p>}
   </>}</section>
 }
@@ -525,8 +529,8 @@ function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,clou
       <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/{levels.length} tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
     <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginTop:18 }}>
-      {[1,2].map(n=><button key={n} type="button" aria-pressed={term===n} onClick={()=>switchTerm(n as Term)} style={{...termButton,background:term===n?'#83631c':'#182b50'}}>TERM {n}</button>)}
-      <button type="button" disabled style={{...termButton,opacity:.5}}>TERM 3 • Coming soon</button>
+      {[1,2,3].map(n=><button key={n} type="button" aria-pressed={term===n} onClick={()=>switchTerm(n as Term)} style={{...termButton,background:term===n?'#83631c':'#182b50'}}>TERM {n}</button>)}
+
       <span style={{alignSelf:'center'}}>Term stars: {progress.stars}/{levels.length*3} · Coins: {progress.coins}</span>
     </div>
     <section className="map-path" aria-label="Mga linggo">
