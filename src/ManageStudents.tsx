@@ -2,7 +2,7 @@ import {useState} from 'react'
 type Row={uid:string;studentId:string;player:string;section:string;active:boolean}
 type NewRow={studentId:string;player:string;section:string}
 type Result=NewRow&{password?:string;status?:string}
-const groups={'8-ABRAHAM':'AB','8-ISAAC':'IS','8-MOSES':'MO','8-EZEKIEL':'EZ','8-ISAIAH':'IA','DEMO':'DEMO'}
+const groups={'8-ABRAHAM':'AB','8-ISAAC':'IS','8-MOSES':'MO','8-EZEKIEL':'EZ','8-ISAIAH':'IA','9-JEREMIAH':'JE','DEMO':'DEMO'}
 export default function ManageStudents({request}:{request:(body:unknown)=>Promise<any>}){
  const [section,setSection]=useState<keyof typeof groups>('8-ABRAHAM')
  const [names,setNames]=useState('')
