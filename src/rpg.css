@@ -27,3 +27,31 @@ body{background:radial-gradient(ellipse at 50% 0,#28385a 0,#101a31 45%,#070d1d 1
 .rpg-arena .choices button:not(:disabled):hover{box-shadow:0 0 14px #d7ae6266;border-color:#d7ae62}
 @media(max-width:600px){.rpg-roles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.rpg-role-card{padding:10px!important}.rpg-role-card strong{font-size:1rem!important}.rpg-role-card p{font-size:.8rem}.rpg-battle-hero .rpg-portrait-small{width:62px;min-width:62px}}
 @media(prefers-reduced-motion:reduce){.rpg-role-card,.rpg-meter i{transition:none}}
+
+/* Teacher academy — roster and formative analytics */
+.rpg-admin{color:#eef2ff}
+.rpg-admin .rpg-admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+.rpg-admin-stats article{padding:18px;border:1px solid #826b49;border-radius:14px;background:linear-gradient(145deg,#24334f,#121d32);box-shadow:0 8px 20px #0003;min-width:0}
+.rpg-admin-stats b{display:block;font:700 2rem Georgia,serif;color:#f4d39a}
+.rpg-admin-stats small{display:block;margin-top:6px;color:#c3d0e6;line-height:1.4}
+.rpg-admin-panel{min-width:0;margin:20px 0;padding:22px;border:1px solid #967748;border-radius:16px;background:linear-gradient(135deg,#1b2b46,#101b31)}
+.rpg-admin-panel legend,.rpg-admin-panel h3{font:700 1.25rem Georgia,serif;color:#f1d399;padding:0 6px;margin:0 0 14px}
+.rpg-admin label:not(.rpg-admin-check){display:grid;gap:7px;margin:14px 0;color:#e9d5b0;font-weight:700}
+.rpg-admin input:not([type=checkbox]),.rpg-admin select,.rpg-admin textarea{box-sizing:border-box;border:1px solid #64779b;border-radius:9px;background:#0e192e;color:#f1f5ff;padding:12px;font:inherit;max-width:100%;min-width:0}
+.rpg-admin textarea{width:100%;resize:vertical}
+.rpg-admin button:not(.primary){border:1px solid #7184a8;background:#223757;color:#f3f6ff;font:inherit;font-weight:700;border-radius:8px;padding:9px 13px;cursor:pointer}
+.rpg-admin button.primary{border-radius:9px;padding:13px 20px;font-weight:800}
+.rpg-admin button:disabled,.rpg-admin fieldset:disabled{opacity:.58;cursor:not-allowed}
+.rpg-admin button:focus-visible,.rpg-admin input:focus-visible,.rpg-admin textarea:focus-visible,.rpg-admin select:focus-visible{outline:2px solid #f6cd7f;outline-offset:3px}
+.rpg-admin-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
+.rpg-admin-check{display:flex;align-items:center;gap:7px;font-size:.9rem;color:#dce4f5}
+.rpg-admin-check input{accent-color:#d7ae62;width:16px;height:16px}
+.rpg-admin-status{color:#b9e4d1;overflow-wrap:anywhere}
+.rpg-admin-scroll{max-height:240px;overflow:auto;border:1px solid #455576;border-radius:9px;padding:10px 14px;margin:12px 0;background:#0e192e}
+.rpg-admin-scroll p{margin:7px 0}
+.rpg-admin table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem;min-width:650px}
+.rpg-admin th{color:#f3d39b;background:#182641;white-space:nowrap}
+.rpg-admin th,.rpg-admin td{padding:12px 10px;border-bottom:1px solid #405373;vertical-align:middle}
+.rpg-admin tbody tr:nth-child(even){background:#17264088}
+.rpg-admin td button{margin:3px}
+@media(max-width:650px){.rpg-admin .rpg-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rpg-admin-panel{padding:12px}.rpg-admin-toolbar{align-items:stretch}.rpg-admin-toolbar input,.rpg-admin-toolbar select{width:100%}}
