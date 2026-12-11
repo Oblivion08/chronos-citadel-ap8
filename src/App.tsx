@@ -3,7 +3,7 @@ import './rpg.css'
 import ManageStudents from './ManageStudents'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
-import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
+import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, changeStudentPassword, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
 import { levels as term3Levels } from './gameDataTerm3'
 const campaigns = { 1: term1Levels, 2: term2Levels, 3: term3Levels }
 const term3Weeks = ['1–2','3','4','5','6','7','8','9','10']
@@ -36,7 +36,7 @@ function readDemo(): Campaign {
   try { return normalizeCampaign(JSON.parse(localStorage.getItem(localKey) || 'null')) } catch { return blankCampaign() }
 }
 const termButton: React.CSSProperties = { padding: '10px 14px', borderRadius: 10, border: '1px solid #7183b9', background: '#182b50', color: '#fff', fontWeight: 900 }
-type Session = { uid: string; anonymous: boolean; data: Campaign }
+type Session = { uid: string; anonymous: boolean; data: Campaign; mustChangePassword?: boolean }
 const soundFiles = { chronos: '/sounds/chronos.mp3', adventure: '/sounds/adventure.mp3', correct: '/sounds/correct.mp3', wrong: '/sounds/wrong.mp3', unlock: '/sounds/unlock.mp3', victory: '/sounds/victory.mp3' }
 type MusicKind = 'chronos' | 'adventure'
 type EffectKind = 'correct' | 'wrong' | 'unlock' | 'victory'
@@ -88,7 +88,7 @@ function playSound(kind: EffectKind, volume = 0.9) {
 export default function App() {
   const [data,setData] = useState<Campaign>(() => localDemo ? readDemo() : blankCampaign())
   const [session,setSession] = useState<Session|null>(null)
-  const [screen,setScreen] = useState<'gate'|'campaign'|'teacher'>('gate')
+  const [screen,setScreen] = useState<'gate'|'campaign'|'teacher'|'password'>('gate')
   const [term,setTerm] = useState<Term>(1)
   const [studentId,setStudentId] = useState('')
   const [studentPassword,setStudentPassword] = useState('')
@@ -98,6 +98,7 @@ export default function App() {
   const [saving,setSaving] = useState(false)
   const [error,setError] = useState('')
   const [dirty,setDirty] = useState(false)
+  const [loginNotice,setLoginNotice]=useState('')
 
   const accept = (next: Session) => {
     setSession(next); setData(next.data); setName(next.data.player); setSection(next.data.section)
@@ -138,7 +139,7 @@ export default function App() {
     if (studentIdMode) {
       if(busy||saving||!studentId.trim()||!studentPassword) return
       setBusy(true);setError('')
-      try {const next=await loginStudent(studentId,studentPassword);accept(next);setStudentPassword('');setTerm(1);setDirty(true);setScreen('campaign')}
+      try {const next=await loginStudent(studentId,studentPassword);accept(next);setStudentPassword('');setLoginNotice('');setTerm(1);if(next.mustChangePassword){setScreen('password')}else{setDirty(true);setScreen('campaign')}}
       catch {setError('Hindi makapag-login. Suriin ang Student ID, password at activation ng account.');setStudentPassword('')}
       finally {setBusy(false)}
       return
@@ -177,12 +178,14 @@ export default function App() {
     catch{setError('Hindi natapos ang logout. Subukan muli.')}
     finally{setBusy(false)}
   }
+  if(screen==='password'&&session)return <StudentPasswordForm requiredChange={!!session.mustChangePassword} onCancel={()=>{if(session.mustChangePassword){void exitStudent()}else setScreen('campaign')}} onChanged={()=>{setSession(null);setData(blankCampaign());setStudentPassword('');setName('');setSection('');setDirty(false);setError('');setLoginNotice('Password changed. Log in again with your new password.');setScreen('gate')}}/>
   if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
     {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Student practice (device-only saving)</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
     {(cloudDemo || studentIdMode) && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
+    {loginNotice&&<p role="status" style={{color:'#8ceab5'}}>{loginNotice}</p>}
     {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="DEMO-001" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng guro. Mag-logout bago ipagamit ang device sa iba. Kung nakalimutan ang password, makipag-ugnayan sa guro.</p>{!configured&&<p role="alert">Firebase configuration required.</p>}</form> : <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
@@ -197,11 +200,22 @@ export default function App() {
     {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && error.startsWith('Hindi na-save') && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
   </section></main>
   const progress:PlayerProgress = {...data.terms[term],player:data.player,section:data.section,role:data.role ?? undefined}
-  return <CampaignGame key={term} term={term} switchTerm={setTerm} progress={progress} setProgress={updateProgress}
+  return <>{studentIdMode&&<div style={{display:'flex',justifyContent:'center',padding:8}}><button style={termButton} disabled={busy||saving||dirty||!!error} onClick={()=>{stopBackgroundMusic();setScreen('password')}}>🔑 My Account / Change Password</button></div>}<CampaignGame key={term} term={term} switchTerm={setTerm} progress={progress} setProgress={updateProgress}
     cloud={localDemo?'local':error?'error':saving||dirty?'connecting':'cloud'}
     totalStars={data.terms[1].stars+data.terms[2].stars+data.terms[3].stars} totalCoins={data.terms[1].coins+data.terms[2].coins+data.terms[3].coins}
     totalCompleted={data.terms[1].completed.length+data.terms[2].completed.length+data.terms[3].completed.length}
-    onExit={()=>{void exitStudent()}} />
+    onExit={()=>{void exitStudent()}} /></>
+}
+
+
+function StudentPasswordForm({requiredChange,onCancel,onChanged}:{requiredChange:boolean;onCancel:()=>void;onChanged:()=>void}){
+ const [current,setCurrent]=useState(''),[next,setNext]=useState(''),[confirm,setConfirm]=useState('')
+ const [busy,setBusy]=useState(false),[error,setError]=useState('')
+ async function submit(e:React.FormEvent){e.preventDefault();if(busy)return;setError('')
+  if(next!==confirm||next===current||next.length<8||next.length>128||!next.trim()){setError('Use a different password of at least 8 characters and confirm it correctly.');return}
+  setBusy(true);try{await changeStudentPassword(current,next);setCurrent('');setNext('');setConfirm('');onChanged()}catch{setError('Password change not confirmed. Check your current password. If your session expired or the new password may already be saved, log out and try signing in again.');}finally{setBusy(false)}
+ }
+ return <main className="gate"><section className="gate-card"><p className="eyebrow">CHRONOS CITADEL • ACCOUNT SECURITY</p><h2>{requiredChange?'Set your personal password':'Change Password'}</h2><p className="hint">{requiredChange?'Before playing, replace the teacher-issued password with your own.':'Your game progress will remain unchanged.'} Keep your new password private.</p><form onSubmit={submit}><label>Current password<input type="password" autoComplete="current-password" required value={current} disabled={busy} onChange={e=>setCurrent(e.target.value)}/></label><label>New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={next} disabled={busy} onChange={e=>setNext(e.target.value)}/></label><label>Confirm new password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label><button className="primary" disabled={busy} type="submit">{busy?'Updating…':'CHANGE PASSWORD'}</button></form>{error&&<p role="alert" style={{color:'#ffb2b9'}}>{error}</p>}<button style={{...termButton,marginTop:16}} disabled={busy} onClick={onCancel}>{requiredChange?'Log out':'Back to game'}</button></section></main>
 }
 
 function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,totalCoins,totalCompleted,onExit}: {term:Term;switchTerm:(term:Term)=>void;progress:PlayerProgress;setProgress:(change:(p:PlayerProgress)=>PlayerProgress)=>void;cloud:string;totalStars:number;totalCoins:number;totalCompleted:number;onExit:()=>void}) {
