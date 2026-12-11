@@ -29,12 +29,12 @@ function mergeTerm(a: TermProgress, b: TermProgress): TermProgress {
     completed: [...new Set([...a.completed,...b.completed])].sort((x,y)=>x-y), scores }
 }
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
+  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
+  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
+  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim(),
 }
-export const studentIdMode = import.meta.env.VITE_ENABLE_STUDENT_IDS === 'true'
+export const studentIdMode: boolean = false // Student accounts paused for classroom RPG preview
 const campaignCollection = studentIdMode ? 'campaignPlayersV4' : 'campaignPlayers'
 export const configured = Boolean(config.apiKey && config.projectId && config.appId)
 function app(name?: string) {
