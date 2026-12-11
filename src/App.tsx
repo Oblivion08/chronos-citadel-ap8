@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import './rpg.css'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
 import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
@@ -13,11 +14,13 @@ type RoleId = 'historian' | 'strategist' | 'explorer' | 'guardian'
 type PlayerProgress = SavedProgress & { role?: RoleId }
 type PlayerRole = { id: RoleId; name: string; icon: string; color: string; title: string; description: string; power: string; detail: string }
 const roles: PlayerRole[] = [
-  { id: 'historian', name: 'The Historian', icon: '📜', color: '#ffdb79', title: 'Tagapag-ingat ng Kasaysayan', description: 'Sinisiyasat ang mga tala at ebidensiya upang maunawaan ang nakaraan.', power: 'Historical Archive', detail: 'Buksan muli ang comic lesson habang nasa Boss Battle.' },
+  { id: 'historian', name: 'The Historian', icon: '📜', color: '#c9a2ff', title: 'Tagapag-ingat ng Kasaysayan', description: 'Sinisiyasat ang mga tala at ebidensiya upang maunawaan ang nakaraan.', power: 'Historical Archive', detail: 'Buksan muli ang comic lesson habang nasa Boss Battle.' },
   { id: 'strategist', name: 'The Strategist', icon: '♟️', color: '#a9bfff', title: 'Dalubhasa sa Estratehiya', description: 'Sinusuri ang mga pagpipilian at ugnayan ng sanhi at bunga.', power: 'Eliminate', detail: 'Alisin ang isang maling pagpipilian sa kasalukuyang tanong.' },
   { id: 'explorer', name: 'The Explorer', icon: '🧭', color: '#74e0ce', title: 'Manlalakbay ng Panahon', description: 'Tumutuklas ng mga bagong lugar, ideya, at kaalaman.', power: 'Chrono Compass', detail: 'Tingnan ang unang titik at bilang ng salita ng tamang sagot.' },
-  { id: 'guardian', name: 'The Guardian', icon: '🛡️', color: '#f3a7b8', title: 'Tagapagtanggol ng Panahon', description: 'Pinoprotektahan ang daloy ng kasaysayan at natututo sa pagkakamali.', power: 'Second Chance', detail: 'I-activate bago sumagot. Kung mali ang unang sagot, may isang pagkakataong sumubok muli.' },
+  { id: 'guardian', name: 'The Guardian', icon: '🛡️', color: '#ff9b82', title: 'Tagapagtanggol ng Panahon', description: 'Pinoprotektahan ang daloy ng kasaysayan at natututo sa pagkakamali.', power: 'Second Chance', detail: 'I-activate bago sumagot. Kung mali ang unang sagot, may isang pagkakataong sumubok muli.' },
 ]
+
+function Portrait({role,small=false}:{role:PlayerRole;small?:boolean}) { const [failed,setFailed]=useState(false);return <div className={'rpg-portrait '+(small?'rpg-portrait-small':'')} style={{'--hero-color':role.color} as React.CSSProperties}>{failed?<span aria-label={role.name}>{role.icon}</span>:<img src={'/characters/'+role.id+'.webp'} alt={role.name+' — Pinoy Time Explorer'} onError={()=>setFailed(true)}/>}</div> }
 
 const sections = ['8-ABRAHAM', '8-ISAAC', '8-MOSES', '8-EZEKIEL', '8-ISAIAH', '9-JEREMIAH']
 const localKey = 'chronos-rpg-development-v4'
@@ -521,9 +524,9 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
     <p className="eyebrow">CHRONOS GUILD • CHARACTER SELECTION</p>
     <h2>Piliin ang Iyong Role</h2>
     <p className="hint">Isa kang tagapagligtas ng kasaysayan. Piliin ang karakter na nais mong gampanan. Magagamit ang natatanging kakayahan nang isang beses sa bawat Boss Battle.</p>
-    <div role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
-      {roles.map(role => <button key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
-        <span aria-hidden="true" style={{ display: 'block', fontSize: '3rem', marginBottom: 8 }}>{role.icon}</span>
+    <div className="rpg-roles" role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
+      {roles.map(role => <button className="rpg-role-card" key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
+        <Portrait role={role}/>
         <strong style={{ display: 'block', fontSize: '1.4rem', color: role.color }}>{role.name}</strong>
         <small style={{ color: '#c2cde8', fontWeight: 800 }}>{role.title}</small>
         <p style={{ lineHeight: 1.5 }}>{role.description}</p>
@@ -543,14 +546,14 @@ function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,clou
   return <div className="map-page">
     <section className="hero-panel">
       <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa — Term {term}</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
-      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/{levels.length} tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
+      <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/{levels.length} tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><Portrait key={role.id} role={role} small/><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
     <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginTop:18 }}>
       {[1,2,3].map(n=><button key={n} type="button" aria-pressed={term===n} onClick={()=>switchTerm(n as Term)} style={{...termButton,background:term===n?'#83631c':'#182b50'}}>TERM {n}</button>)}
 
       <span style={{alignSelf:'center'}}>Term stars: {progress.stars}/{levels.length*3} · Coins: {progress.coins}</span>
     </div>
-    <section className="map-path" aria-label="Mga linggo">
+    <section className="rpg-quest-heading"><p className="eyebrow">CHRONOS ACADEMY • QUEST JOURNAL</p><h3>{term===3?'The New World Order':term===2?'Age of Revolution':'Origins of Civilization'}</h3><p>Restored gates: {progress.completed.length} / {levels.length}</p></section><section className="map-path rpg-map" aria-label="Mga linggo">
       {levels.map((level, index) => {
         const done = progress.completed.includes(level.week)
         const locked = level.week > unlocked
@@ -635,12 +638,12 @@ function FactMission({ level, facts, onBack, onComplete, muted }: { level: Level
 
 function Quiz({ level, number, score, picked, select, next, role, usedPower, activatePower, hiddenChoice, powerNote, reviewOpen, closeReview }: { level: Level; number: number; score: number; picked: number | null; select: (i: number) => void; next: () => void; role?: PlayerRole; usedPower: boolean; activatePower: () => void; hiddenChoice: number | null; powerNote: string; reviewOpen: boolean; closeReview: () => void }) {
   const q = level.questions[number]
-  return <div className="quiz-page">
-    <div className="quiz-head"><span>BOSS BATTLE • LINGGO {weekLabel(level)}</span><b>{number + 1} / {level.questions.length}</b></div>
+  return <div className="quiz-page rpg-arena">
+    <div className="rpg-battle-status"><div><small>CHRONO ENERGY</small><b>{score} / {level.questions.length}</b><div className="rpg-meter"><i style={{width:`${score/level.questions.length*100}%`}}/></div></div><div><small>REMAINING CHALLENGES</small><b>{level.questions.length-number-(picked!==null?1:0)} / {level.questions.length}</b><div className="rpg-meter enemy"><i style={{width:`${(level.questions.length-number-(picked!==null?1:0))/level.questions.length*100}%`}}/></div></div></div><div className="quiz-head"><span>BOSS BATTLE • LINGGO {weekLabel(level)}</span><b>{number + 1} / {level.questions.length}</b></div>
     <div className="progress-bar"><i style={{width: `${((number + 1) / level.questions.length) * 100}%`, background: level.color}} /></div>
     {role && <section style={{ margin: '16px 0', padding: 16, borderRadius: 14, background: '#121f43', border: '1px solid ' + role.color }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div><strong style={{ color: role.color }}>{role.icon} {role.name}</strong><p style={{ margin: '4px 0', fontSize: '.85rem' }}>{role.detail}</p></div>
+        <div className="rpg-battle-hero"><Portrait key={role.id} role={role} small/><div><strong style={{ color: role.color }}>{role.icon} {role.name}</strong><p style={{ margin: '4px 0', fontSize: '.85rem' }}>{role.detail}</p></div></div>
         <button type="button" disabled={usedPower || picked !== null} onClick={activatePower} style={{ padding: '10px 14px', borderRadius: 10, background: role.color, color: '#101936', border: 0, fontWeight: 900, opacity: usedPower || picked !== null ? .55 : 1 }}>{usedPower ? 'POWER USED • 0/1' : '⚡ ACTIVATE ' + role.power.toUpperCase() + ' • 1/1'}</button>
       </div>
       <p style={{fontSize:'.8rem',margin:'10px 0 4px'}}>POWER ENERGY • {usedPower?0:100}%</p><div role="progressbar" aria-label="Power energy" aria-valuenow={usedPower?0:100} aria-valuemin={0} aria-valuemax={100} style={{height:8,background:'#283655',borderRadius:8,overflow:'hidden'}}><div style={{height:'100%',width:usedPower?'0%':'100%',background:role.color,transition:'width .3s'}}/></div><p className="hint">Gamitin bago pumili ng sagot. Isang power bawat Boss Battle.</p>
