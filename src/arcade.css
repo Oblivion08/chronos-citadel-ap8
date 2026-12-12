@@ -32,3 +32,13 @@
 .arcade button:not(:disabled):active{filter:brightness(.9)}
 @media(max-width:520px){.challenge-page.arcade{border-radius:12px;margin:6px auto!important;padding:10px!important}.arcade-hud{font-size:.75rem;gap:4px;padding:5px}.arcade-hud>span{padding:7px 2px}.arcade-hud small{font-size:.5rem;letter-spacing:0}.arcade-control-deck{gap:8px!important;padding:8px}.arcade .arcade-joystick{width:90px!important;height:90px!important}.arcade-playfield canvas{width:min(100vw - 44px,450px,48dvh)!important}.arcade-clue button{overflow-wrap:anywhere}.arcade-clue{padding:12px!important}}
 @media(prefers-reduced-motion:reduce){.arcade-progress i{transition:none}}
+
+/* Larger thumb controls and choice tiles */
+.arcade .personality-choices button{display:flex;gap:10px;align-items:center;min-height:52px;text-align:left;white-space:normal;line-height:1.4}
+.arcade .personality-choices button strong{color:#e4c38b;flex-shrink:0}
+.arcade .personality-choices button[aria-pressed=true]{background:#45436b;border-color:#e4c38b;outline:2px solid #e4c38b;outline-offset:-2px;opacity:1}
+.arcade .arcade-joystick{width:132px!important;height:132px!important;box-sizing:border-box;touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain}
+.arcade .arcade-joystick>div{width:52px!important;height:52px!important;box-sizing:border-box}
+.arcade .arcade-joystick::before{content:"✥";position:absolute;inset:0;display:grid;place-items:center;font-size:118px;color:#a8bbd33b;line-height:1;pointer-events:none}
+.arcade-control-deck>div:last-child{min-width:0}
+@media(max-width:520px){.arcade .arcade-joystick{width:clamp(108px,35vw,136px)!important;height:clamp(108px,35vw,136px)!important}.arcade-control-deck button{min-height:48px;white-space:normal;line-height:1.2}.arcade-control-deck{gap:8px!important}.arcade .arcade-joystick>div{width:50px!important;height:50px!important}}
