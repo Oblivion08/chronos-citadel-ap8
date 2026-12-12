@@ -103,3 +103,28 @@ body{background:radial-gradient(ellipse at 50% 0,#28385a 0,#101a31 45%,#070d1d 1
 .rpg-mission-brief .mission.locked-card{border-color:#55617a}
 .rpg-mission-brief .mission button{min-height:44px}
 @media(max-width:760px){.rpg-character-select .rpg-roles{grid-template-columns:repeat(2,minmax(0,1fr))!important}.rpg-campaign .map-path{grid-template-columns:1fr!important}.rpg-campaign .level-node{min-height:96px;padding:12px!important}.rpg-campaign .hero-panel{align-items:stretch;flex-direction:column}.rpg-campaign .player-rank{min-width:0}.rpg-campaign-stats span{font-size:1rem}.rpg-campaign-stats small{font-size:.55rem}.rpg-teacher-nav{margin:8px!important}.rpg-teacher-nav button{font-size:.8rem}}
+
+/* V4.9.2 — enchanted citadel realm, lightweight local vector art */
+:root{--realm-ink:#0d201f;--realm-gold:#e5c184;--realm-panel:#19332f}
+body{background:#102825 url('/chronos-realm.svg') center center/cover fixed no-repeat!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(100deg,#07181bd9,#12262555 55%,#07191b99)}
+.app-shell,.gate{background:transparent!important}
+.gate .starscape{opacity:.22;pointer-events:none}
+.gate-card,.hero-panel,.level-banner,.question-card,.result-card{background-image:linear-gradient(145deg,#203d39f5,#101f29f5)!important;border-color:#bfa16c!important;box-shadow:0 0 0 3px #172b2c,0 0 0 4px #8f774b,0 16px 45px #0008!important}
+.topbar,.rpg-teacher-nav,.rpg-term-switch{background:#102824f5!important;border-color:#8d7954!important}
+.rpg-campaign .player-rank,.rpg-campaign-stats span{background:linear-gradient(145deg,#315047,#162d2b)!important;border-color:#8d7954}
+.rpg-campaign .rpg-quest-heading{background:linear-gradient(105deg,#594b32f0,#1c3835f5)!important}
+.rpg-campaign .level-node:not(:disabled){background:linear-gradient(125deg,#294a43f5,#142b2df5)!important;border-color:#b59a65!important}
+.rpg-campaign .level-node.done{background:linear-gradient(125deg,#345b43,#172e2a)!important;border-color:#93bb83!important}
+.rpg-campaign .level-node.locked{background:#192a2ef0!important;border-color:#60716d!important}
+.rpg-character-select .rpg-role-card{background:linear-gradient(155deg,#263b39f5,#14282df5)!important}
+.rpg-character-select .rpg-role-card[aria-pressed=true]{background:linear-gradient(155deg,#4a5944,#223831)!important}
+.rpg-character-select .rpg-portrait{background:radial-gradient(ellipse at 50% 20%,var(--hero-color),#182d2d 85%);border-color:var(--hero-color)}
+.rpg-mission-brief .mission,.rpg-admin-panel,.rpg-admin-stats article{background:linear-gradient(145deg,#27463ff5,#142a2df5)!important}
+.challenge-page.arcade{background:radial-gradient(ellipse at top,#29423af5,#102426f7 75%)!important;border-color:#bca06b}
+.arcade .arcade-hud,.arcade .arcade-control-deck{background:#102522!important;border-color:#89744f}
+.arcade .arcade-hud>span{background:#2b453d!important}
+.arcade .arcade-clue{background:linear-gradient(145deg,#304941,#182e2d)!important}
+.arcade button:not(.primary){background-color:#28443e;border-color:#829484}
+.arcade .arcade-skill{background:linear-gradient(140deg,#66527e,#343b59)}
+@media(max-width:600px){body{background-position:63% center!important;background-attachment:scroll!important}.gate-card,.hero-panel,.level-banner{background-image:linear-gradient(145deg,#203d39fa,#101f29fa)!important}}
