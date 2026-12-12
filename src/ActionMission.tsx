@@ -26,7 +26,7 @@ export default function ActionMission({level,role,onBack,onComplete}:Props){
  useEffect(()=>{const i=new Image();i.src='/characters/'+hero+'.webp';img.current=i;return()=>{img.current=null}},[hero])
  useEffect(()=>{const ctx=canvas.current?.getContext('2d');if(!ctx)return;let raf=0,last=0,ui=0
  const clear=()=>{keys.current.clear();joy.current={x:0,y:0};setStick({x:0,y:0})}
- const down=(e:KeyboardEvent)=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','d','w','s',' ','j','k'].includes(e.key))return;e.preventDefault();if(e.key==='k'){if(!e.repeat)special()}else keys.current.add(e.key)}
+ const down=(e:KeyboardEvent)=>{if(state.current.phase!=='play'||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','d','w','s',' ','j','k'].includes(e.key))return;e.preventDefault();if(e.key==='k'){if(!e.repeat)special()}else keys.current.add(e.key)}
  const up=(e:KeyboardEvent)=>{keys.current.delete(e.key)}
  const hidden=()=>{if(document.hidden){clear();setPause(true)}};window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',hidden)
  const spawn=(s:State)=>{const x=28+Math.random()*304,kind=Math.random()<.62?0:1
