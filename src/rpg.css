@@ -138,3 +138,12 @@ body{background:#0c1329 url('/timekeeper-realm.svg') center/cover fixed no-repea
 .rpg-login-privacy summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .rpg-login-privacy p{text-align:left;background:#0f192c;border:1px solid #526382;border-radius:8px;padding:10px}
 .rpg-login-card h1{margin-bottom:6px}
+
+/* Mobile mission cards: natural flow, never overlap the description */
+.rpg-mission-brief .mission-grid{align-items:stretch;grid-auto-rows:auto}
+.rpg-mission-brief .mission{display:flex!important;flex-direction:column!important;position:relative;box-sizing:border-box;height:auto!important;min-height:0!important;max-height:none!important;gap:12px;padding:20px!important}
+.rpg-mission-brief .mission>span,.rpg-mission-brief .mission>h3,.rpg-mission-brief .mission>p,.rpg-mission-brief .mission>button,.rpg-mission-brief .mission>b{position:static!important;inset:auto!important;transform:none!important;float:none!important;flex-shrink:0;min-width:0;max-width:100%;margin:0!important}
+.rpg-mission-brief .mission>p{line-height:1.55!important;height:auto!important;max-height:none!important;overflow:visible!important;white-space:normal!important;overflow-wrap:break-word}
+.rpg-mission-brief .mission>button,.rpg-mission-brief .mission>b{margin-top:auto!important;align-self:stretch;width:auto!important;line-height:1.45;white-space:normal;overflow-wrap:break-word}
+.rpg-mission-brief .mission>button{min-height:48px;padding:12px 10px!important}
+@media(max-width:760px){.rpg-mission-brief .mission-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}.rpg-mission-brief .mission{padding:16px!important;gap:10px}.rpg-mission-brief .mission>h3{font-size:clamp(1.3rem,6vw,1.8rem)!important;line-height:1.15}.rpg-mission-brief .mission>p{font-size:1rem!important}.rpg-mission-brief .mission>button,.rpg-mission-brief .mission>b{margin-top:6px!important}}
