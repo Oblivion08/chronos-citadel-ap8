@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import './rpg.css'
 import ManageStudents from './ManageStudents'
 import ArcadeMission, {arcadeNames} from './ArcadeMission'
+import {challengeAnswers} from './VarietyChallenge'
 import { levels as term1Levels, type Level } from './gameData'
 import { levels as term2Levels } from './gameDataTerm2'
 import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, changeStudentPassword, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
@@ -505,7 +506,7 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
         {view === 'comic' && <img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} style={{ display: 'block', width: '100%', marginTop: 16, borderRadius: 10 }} />}
         {view === 'answers' && <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           <h3>Mini-game — Gabay sa Sagot</h3>
-          {isArcade(level)&&level.week===2?<ol>{level.orderItems.slice(0,4).map(item=><li key={item}>{item}</li>)}</ol>:level.miniGame === 'match' && level.matchPairs ? <ul>{level.matchPairs.map(pair=><li key={pair.left}>{pair.left} — {pair.right}</li>)}</ul> : level.miniGame === 'scramble' && level.scramble ? <p>{level.scramble.clue} — <b>{level.scramble.answer}</b></p> : level.miniGame === 'fact' && level.facts ? <ul>{level.facts.map(fact=><li key={fact.statement}>{fact.statement} — <b>{fact.answer?'FACT':'BLUFF'}</b></li>)}</ul> : <ol>{level.orderItems.map(item=><li key={item}>{item}</li>)}</ol>}
+          {isArcade(level)&&challengeAnswers(level)?<ul>{challengeAnswers(level)!.map((answer,i)=><li key={i}>{answer}</li>)}</ul>:isArcade(level)&&level.week===2?<ol>{level.orderItems.slice(0,4).map(item=><li key={item}>{item}</li>)}</ol>:level.miniGame === 'match' && level.matchPairs ? <ul>{level.matchPairs.map(pair=><li key={pair.left}>{pair.left} — {pair.right}</li>)}</ul> : level.miniGame === 'scramble' && level.scramble ? <p>{level.scramble.clue} — <b>{level.scramble.answer}</b></p> : level.miniGame === 'fact' && level.facts ? <ul>{level.facts.map(fact=><li key={fact.statement}>{fact.statement} — <b>{fact.answer?'FACT':'BLUFF'}</b></li>)}</ul> : <ol>{level.orderItems.map(item=><li key={item}>{item}</li>)}</ol>}
           <h3>Boss Battle — Mga Sagot at Paliwanag</h3>
           {level.questions.map((q, i) => <article key={i} style={{ padding: 16, border: '1px solid #52689d', borderRadius: 12, background: '#0b1530' }}>
             <strong>{i + 1}. {q.prompt}</strong>
