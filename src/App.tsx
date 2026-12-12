@@ -7,7 +7,7 @@ import { levels as term2Levels } from './gameDataTerm2'
 import { blankCampaign, normalizeCampaign, loginStudent, resumeStudent, saveCampaign, loginTeacher, logoutStudent, changeStudentPassword, studentIdMode, configured, type Campaign, type Term, type StudentRow } from './campaignCloud'
 import { levels as term3Levels } from './gameDataTerm3'
 const campaigns = { 1: term1Levels, 2: term2Levels, 3: term3Levels }
-const isArcade=(level:Level)=>term3Levels.includes(level)&&level.week<=3
+const isArcade=(level:Level)=>term3Levels.includes(level)
 const missionTitle=(level:Level)=>isArcade(level)?arcadeNames[level.week-1]:level.miniTitle
 const term3Weeks = ['1–2','3','4','5','6','7','8','9','10']
 const weekLabel = (level: Level) => term3Levels.includes(level) ? term3Weeks[level.week-1] : term2Levels.includes(level) ? (['1','2','3','4','5','6–7','8','9','10'][level.week-1] || String(level.week)) : String(level.week)
@@ -505,7 +505,7 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
         {view === 'comic' && <img src={level.image} alt={'Comic lesson para sa Linggo ' + level.week} style={{ display: 'block', width: '100%', marginTop: 16, borderRadius: 10 }} />}
         {view === 'answers' && <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
           <h3>Mini-game — Gabay sa Sagot</h3>
-          {isArcade(level)?<ul>{level.questions.slice(0,level.week===3?3:2).map((q,i)=><li key={i}>{q.prompt} — {q.choices[q.answer]}</li>)}</ul>:level.miniGame === 'match' && level.matchPairs ? <ul>{level.matchPairs.map(pair=><li key={pair.left}>{pair.left} — {pair.right}</li>)}</ul> : level.miniGame === 'scramble' && level.scramble ? <p>{level.scramble.clue} — <b>{level.scramble.answer}</b></p> : level.miniGame === 'fact' && level.facts ? <ul>{level.facts.map(fact=><li key={fact.statement}>{fact.statement} — <b>{fact.answer?'FACT':'BLUFF'}</b></li>)}</ul> : <ol>{level.orderItems.map(item=><li key={item}>{item}</li>)}</ol>}
+          {isArcade(level)&&level.week===2?<ol>{level.orderItems.slice(0,4).map(item=><li key={item}>{item}</li>)}</ol>:isArcade(level)&&level.week<=3?<ul>{level.questions.slice(0,level.week===3?3:2).map((q,i)=><li key={i}>{q.prompt} — {q.choices[q.answer]}</li>)}</ul>:level.miniGame === 'match' && level.matchPairs ? <ul>{level.matchPairs.map(pair=><li key={pair.left}>{pair.left} — {pair.right}</li>)}</ul> : level.miniGame === 'scramble' && level.scramble ? <p>{level.scramble.clue} — <b>{level.scramble.answer}</b></p> : level.miniGame === 'fact' && level.facts ? <ul>{level.facts.map(fact=><li key={fact.statement}>{fact.statement} — <b>{fact.answer?'FACT':'BLUFF'}</b></li>)}</ul> : <ol>{level.orderItems.map(item=><li key={item}>{item}</li>)}</ol>}
           <h3>Boss Battle — Mga Sagot at Paliwanag</h3>
           {level.questions.map((q, i) => <article key={i} style={{ padding: 16, border: '1px solid #52689d', borderRadius: 12, background: '#0b1530' }}>
             <strong>{i + 1}. {q.prompt}</strong>
@@ -643,7 +643,7 @@ function LevelBrief({ level, viewed, onView, onOrder, onBack }: { level: Level; 
     </section>
     <section className="mission-grid">
       <article className={viewed ? 'mission complete' : 'mission'}><span>01</span><h3>Suri-Aral</h3><p>Basahin at siyasatin ang comic lesson bago tumuloy sa hamon.</p><button onClick={openComic}>Buksan ang Comic</button></article>
-      <article className={!viewed ? 'mission locked-card' : 'mission'}><span>02</span><h3>{missionTitle(level)}</h3><p>{isArcade(level)?'Lutasin ang interactive puzzle at historical checkpoints. I-tap o i-click ang mga game controls.':level.miniGame === 'match' ? 'Ipares ang magkakaugnay na konsepto.' : level.miniGame === 'scramble' ? 'Buuin ang salitang tinutukoy ng clue.' : level.miniGame === 'fact' ? 'Tukuyin kung tama o mali ang pahayag.' : 'Piliin ang mga konsepto sa tamang pagkakasunod-sunod.'}</p><button disabled={!viewed} onClick={onOrder}>{viewed ? 'Simulan ang Hamon' : 'Tapusin muna ang Suri-Aral'}</button></article>
+      <article className={!viewed ? 'mission locked-card' : 'mission'}><span>02</span><h3>{missionTitle(level)}</h3><p>{isArcade(level)?'Tapusin ang arcade mission at historical challenge. Gamitin ang touch o keyboard controls.':level.miniGame === 'match' ? 'Ipares ang magkakaugnay na konsepto.' : level.miniGame === 'scramble' ? 'Buuin ang salitang tinutukoy ng clue.' : level.miniGame === 'fact' ? 'Tukuyin kung tama o mali ang pahayag.' : 'Piliin ang mga konsepto sa tamang pagkakasunod-sunod.'}</p><button disabled={!viewed} onClick={onOrder}>{viewed ? 'Simulan ang Hamon' : 'Tapusin muna ang Suri-Aral'}</button></article>
       <article className="mission boss"><span>03</span><h3>Boss Battle</h3><p>Limang tanong. Kailangan ng 3 tamang sagot upang mabuksan ang susunod na gate.</p><b>🔒 Bubukas pagkatapos ng Hamon 02</b></article>
     </section>
     {comicOpen && <div className="comic-modal" role="dialog" aria-modal="true"><div><button onClick={() => setComicOpen(false)} className="close" aria-label="Close">×</button><img src={level.image} alt={`Comic lesson para sa Linggo ${level.week}`} /><button className="primary" onClick={onOrder}>NABASA KO NA — TUMULOY</button></div></div>}
