@@ -2,3 +2,33 @@
 .arcade{max-width:760px;margin:auto;padding:16px;color:#edf2ff}.arcade h2{color:#f3d39a}.arcade-hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;background:#101a2e;border:1px solid #9c804b;border-radius:12px;padding:12px;margin:12px 0;font-weight:800}.arcade-stage{position:relative;max-width:440px;margin:auto;touch-action:none;user-select:none;overflow:hidden;border:2px solid #b69a61;border-radius:14px;background:#14213b}.arcade-stage svg{display:block;width:100%;height:auto;max-height:54dvh}.arcade-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#07132788}.arcade-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:440px;margin:12px auto}.arcade button{min-height:44px;border:1px solid #8193b4;border-radius:10px;background:#233759;color:#fff;padding:10px;cursor:pointer;font-weight:700}.arcade button.primary{background:#d7ae62;color:#101b32;border-color:#f1d49b}.arcade button:disabled{opacity:.45;cursor:default}.arcade-controls button{touch-action:manipulation;min-height:54px;padding:6px;font-size:clamp(12px,3vw,16px)}.arcade-clue{padding:16px;margin:14px auto;border:1px solid #b69a61;background:#15233b;border-radius:12px}.arcade-choices{display:grid;gap:8px;margin:10px 0}.arcade-choices button{text-align:left}.arcade-board{width:min(100%,340px);aspect-ratio:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr);gap:0;margin:12px auto;border:2px solid #a58a55;box-sizing:border-box}.arcade-board button{min-width:0;min-height:0;padding:0;border:1px solid #62718c;border-radius:3px;box-shadow:inset 0 0 0 2px #0003;touch-action:manipulation}.arcade-pieces{display:flex;justify-content:center;gap:10px;margin:12px auto}.arcade-pieces button{width:88px;height:88px;display:grid;place-items:center;touch-action:none}.arcade-pieces button[aria-pressed=true]{outline:3px solid #e9bf70}.arcade-shape{display:grid;grid-template-columns:repeat(3,17px);grid-template-rows:repeat(3,17px);gap:2px}.arcade-shape i{border-radius:3px}.arcade button:focus-visible{outline:3px solid #f0cb79;outline-offset:2px}@media(max-width:480px){.arcade{padding:10px}.arcade-stage svg{max-height:48dvh}.arcade-hud{font-size:.85rem}.arcade-pieces button{width:76px;height:76px}}
 
 .arcade-launch{display:flex;justify-content:center;margin:12px auto;max-width:440px}.arcade-launch button{width:100%;min-height:56px;touch-action:manipulation}.arcade-stage:not(:has(svg)){touch-action:auto}
+
+/* V4.9: consistent compact arcade cockpit */
+.challenge-page.arcade{box-sizing:border-box;width:min(100%,760px);max-width:760px!important;margin:14px auto!important;padding:clamp(12px,2.6vw,24px)!important;border:1px solid #a68a57;border-radius:18px;background:radial-gradient(ellipse at top,#263a59,#101a30 65%);box-shadow:0 12px 36px #0005}
+.arcade-mission-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.arcade-mission-head span{font-size:.7rem;letter-spacing:.13em;color:#e1c28b;font-weight:800}
+.arcade .arcade-back{background:#17243a;border-color:#637590;min-height:38px;padding:6px 12px}
+.arcade h2{font-size:clamp(1.45rem,3.8vw,2rem);margin:8px 0;line-height:1.15}
+.arcade .arcade-objective{font-size:.88rem;line-height:1.5;margin:6px 0 12px;color:#c9d7ed}
+.arcade-hud{max-width:560px;margin:12px auto 8px;display:flex;align-items:stretch;gap:6px;padding:7px;border-color:#72613f;background:#0d1728;box-shadow:inset 0 1px 4px #0006}
+.arcade-hud>span{flex:1;min-width:0;text-align:center;background:#243550;border-radius:8px;padding:8px 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.arcade-hud small{display:block;font-size:.58rem;letter-spacing:.065em;color:#bccce3;line-height:1.1;margin-bottom:5px}
+.arcade-progress{height:6px;background:#34435c;border-radius:6px;overflow:hidden;margin:0 auto 10px;max-width:560px}
+.arcade-progress i{display:block;height:100%;background:linear-gradient(90deg,#a78949,#f5d68a);transition:width .2s}
+.arcade-playfield{position:relative;width:fit-content;max-width:100%;margin:auto;border-radius:14px;box-shadow:0 0 0 4px #10192c,0 0 0 5px #786546,0 12px 24px #0005;overflow:hidden}
+.arcade-playfield canvas{width:min(100vw - 60px,450px,52dvh)!important;height:auto!important;max-width:100%!important;aspect-ratio:auto}
+.arcade-pause-label{position:absolute;inset:0;display:grid;place-items:center;background:#091222b8;color:#f6d89b;font-weight:900;letter-spacing:.2em;font-size:1.5rem;pointer-events:none}
+.arcade-control-deck{padding:10px;background:#0b1527;border:1px solid #465777;border-radius:14px;box-sizing:border-box;width:100%;max-width:450px!important}
+.arcade .arcade-joystick{width:104px!important;height:104px!important;box-shadow:inset 0 3px 10px #0007,0 3px 8px #0005}
+.arcade .arcade-joystick>div{box-shadow:0 3px 8px #0008}
+.arcade-control-deck button{font-size:.78rem;min-height:42px;padding:8px 6px}
+.arcade-control-deck .arcade-attack{background:linear-gradient(145deg,#edca7c,#b28b42);letter-spacing:.08em}
+.arcade .arcade-skill{background:linear-gradient(140deg,#3b4b76,#202d4c);border-color:#a38bc8}
+.arcade .arcade-keyboard{font-size:.75rem;text-align:center;color:#aebed5;margin:6px 0}
+.arcade-clue{max-width:560px;box-sizing:border-box;background:linear-gradient(145deg,#243653,#142139);border-color:#c4a468;box-shadow:0 8px 22px #0004}
+.arcade-clue h3{font-family:Georgia,serif;color:#f1d19a;font-size:1.3rem;margin:8px 0}
+.arcade-clue .primary{display:block;width:100%;margin-top:12px}
+.arcade button:not(:disabled):hover{border-color:#f2d399;filter:brightness(1.08)}
+.arcade button:not(:disabled):active{filter:brightness(.9)}
+@media(max-width:520px){.challenge-page.arcade{border-radius:12px;margin:6px auto!important;padding:10px!important}.arcade-hud{font-size:.75rem;gap:4px;padding:5px}.arcade-hud>span{padding:7px 2px}.arcade-hud small{font-size:.5rem;letter-spacing:0}.arcade-control-deck{gap:8px!important;padding:8px}.arcade .arcade-joystick{width:90px!important;height:90px!important}.arcade-playfield canvas{width:min(100vw - 44px,450px,48dvh)!important}.arcade-clue button{overflow-wrap:anywhere}.arcade-clue{padding:12px!important}}
+@media(prefers-reduced-motion:reduce){.arcade-progress i{transition:none}}
