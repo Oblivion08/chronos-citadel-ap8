@@ -128,3 +128,13 @@ body{background:#0c1329 url('/timekeeper-realm.svg') center/cover fixed no-repea
 .arcade .arcade-control-deck{border-color:#716585}
 .arcade .arcade-progress i,.rpg-quest-progress i{background:linear-gradient(90deg,#ad91d7,#e4c38b)}
 @media(max-width:600px){body{background-position:67% center!important;background-attachment:scroll!important}.gate-card,.hero-panel,.level-banner{background-image:linear-gradient(145deg,#252e4bf5,#11192df5)!important}}
+
+/* Formal player entrance */
+.rpg-login-card .rpg-login-edition{font-family:Georgia,serif;font-size:.78rem;letter-spacing:.24em;color:#dfc18d;font-weight:700;margin:10px 0 16px}
+.rpg-login-card .intro{max-width:380px;margin:12px auto 22px;line-height:1.5}
+.rpg-login-divider{display:flex;align-items:center;gap:12px;color:#d8c39d;font-size:.69rem;font-weight:800;letter-spacing:.16em;margin:20px 0 16px}
+.rpg-login-divider::before,.rpg-login-divider::after{content:"";height:1px;background:linear-gradient(90deg,transparent,#b69a69,transparent);flex:1}
+.rpg-login-privacy{font-size:.73rem;line-height:1.5;color:#b8c6dc;margin:16px auto 0;text-align:center}
+.rpg-login-privacy summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.rpg-login-privacy p{text-align:left;background:#0f192c;border:1px solid #526382;border-radius:8px;padding:10px}
+.rpg-login-card h1{margin-bottom:6px}
