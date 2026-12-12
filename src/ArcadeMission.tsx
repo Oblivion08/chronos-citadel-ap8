@@ -1,10 +1,10 @@
 import {useRef,useState} from 'react'
 import type {Level} from './gameData'
 import './arcade.css'
-import Adventure from './Adventure'
-export const arcadeNames=['Chrono Bubble Shooter','Chronos Adventure (Trial)','History Block Blast']
+import Survival from './Survival'
+export const arcadeNames=['Chrono Bubble Shooter','Chronos Survival Arena','History Block Blast']
 type Props={level:Level;onBack:()=>void;onComplete:()=>void;role?:string}
-export default function ArcadeMission(p:Props){return p.level.week===3?<Blocks {...p}/>:p.level.week===2?<Adventure {...p}/>:<Bubble {...p}/>}
+export default function ArcadeMission(p:Props){return p.level.week===3?<Blocks {...p}/>:p.level.week===2?<Survival {...p}/>:<Bubble {...p}/>}
 function Checkpoint({level,index,onPass}:{level:Level;index:number;onPass:()=>void}){
  const q=level.questions[index%level.questions.length], [choice,setChoice]=useState<number|null>(null)
  return <section className="arcade-clue"><p className="eyebrow">HISTORICAL CHECKPOINT</p><h3>{q.prompt}</h3><div className="arcade-choices">{q.choices.map((c,i)=><button type="button" key={i} disabled={choice===q.answer} onClick={()=>setChoice(i)}>{c}</button>)}</div>{choice!==null&&<p role="status">{choice===q.answer?q.explanation:'Subukan muli.'}</p>}{choice===q.answer&&<button type="button" className="primary" onClick={onPass}>CONTINUE →</button>}</section>
