@@ -1,3 +1,4 @@
+import {silenceGameAudio,unlockGameAudio} from './gameAudio'
 import { useEffect, useMemo, useState } from 'react'
 import './rpg.css'
 import ManageStudents from './ManageStudents'
@@ -248,14 +249,15 @@ function CampaignGame({term,switchTerm,progress,setProgress,cloud,totalStars,tot
     return 'Chronos Cadet'
   }, [totalCompleted])
 
-  const go = (next: Screen) => setScreen(next)
+  const go = (next: Screen) => {if(next==='order'||next==='quiz'){stopBackgroundMusic();if(!muted)unlockGameAudio()}setScreen(next)}
 
   useEffect(() => {
-    if (muted || screen === 'gate') {
+    if (muted) {silenceGameAudio();for(const effect of Object.values(effects))effect?.pause()}
+    if (muted || !['map','level','role'].includes(screen)) {
       stopBackgroundMusic()
       return
     }
-    startBackgroundMusic(screen === 'map' ? 'chronos' : 'adventure')
+    startBackgroundMusic('chronos')
     return () => stopBackgroundMusic()
   }, [muted, screen])
 
@@ -592,7 +594,7 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
     <p className="hint">Isa kang tagapagligtas ng kasaysayan. Piliin ang karakter na nais mong gampanan. Magagamit ang natatanging kakayahan nang isang beses sa bawat Boss Battle.</p>
     <div className="rpg-roles" role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
       {roles.map(role => <button className="rpg-role-card" key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
-        <Portrait role={role}/><span className="rpg-role-tag">{selected===role.id?"✓ SELECTED":"CHRONOS HERO"}</span>
+        <Portrait role={role} muted={muted}/><span className="rpg-role-tag">{selected===role.id?"✓ SELECTED":"CHRONOS HERO"}</span>
         <strong style={{ display: 'block', fontSize: '1.4rem', color: role.color }}>{role.name}</strong>
         <small style={{ color: '#c2cde8', fontWeight: 800 }}>{role.title}</small>
         <p style={{ lineHeight: 1.5 }}>{role.description}</p>
