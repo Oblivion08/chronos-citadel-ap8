@@ -1,3 +1,4 @@
+import {gameCue} from './gameAudio'
 import {useState} from 'react'
 import type {Level} from './gameData'
 export const challengeTitles:Record<number,string>={3:'Decode the Reform',4:'Champions of Democracy',5:'UN Mission Control',6:'Health Detective',7:'Path to Peace',9:'Global Connections'}
@@ -9,10 +10,10 @@ const peace=[{text:'Magbahagi ng beripikadong impormasyon at iulat ang mapanlinl
 const globalCards=[{text:'Lokal na negosyo na nagbebenta online sa ibang bansa',group:'Ekonomiko'},{text:'Pag-aaral ng musika mula sa ibang bansa',group:'Kultural'},{text:'Kasunduan ng mga bansa tungkol sa klima',group:'Politikal'},{text:'Pamumuhunan ng kompanya sa ibang bansa',group:'Ekonomiko'},{text:'Pagpapalitan ng tradisyon at sining',group:'Kultural'}]
 export function challengeAnswers(level:Level):string[]|null{switch(level.week){case 3:return reforms.map(r=>r.clue+' — '+r.answer);case 4:return profiles.map(r=>r.clue+' — '+r.answer);case 5:return unCards.map(r=>r.text+' — '+r.group);case 6:return facts.map(r=>r.text+' — '+(r.truth?'FACT':'BLUFF'));case 7:return peace.filter(r=>r.ok).map(r=>r.text);case 9:return globalCards.map(r=>r.text+' — '+r.group);default:return null}}
 const personalityChoices=['Lech Wałęsa','Martin Luther King Jr.','Mikhail Gorbachev','Nelson Mandela']
-export default function VarietyChallenge({level,onComplete}:{level:Level;onComplete:()=>void}){
+export default function VarietyChallenge({level,onComplete,muted}:{level:Level;onComplete:()=>void;muted?:boolean}){
  const w=level.week,[step,setStep]=useState(0),[message,setMessage]=useState(''),[correct,setCorrect]=useState(false),[done,setDone]=useState(false),[letters,setLetters]=useState<number[]>([]),[word,setWord]=useState(''),[picked,setPicked]=useState<number[]>([])
  const total=w===3?reforms.length:w===4?profiles.length:w===5?unCards.length:w===6?facts.length:w===7?1:globalCards.length
- const verify=(ok:boolean,explanation?:string)=>{setCorrect(ok);setMessage(ok?'Tama! '+(explanation||''):'Hindi pa tama. Subukan muli.')}
+ const verify=(ok:boolean,explanation?:string)=>{gameCue(ok?'correct':'wrong',muted);setCorrect(ok);setMessage(ok?'Tama! '+(explanation||''):'Hindi pa tama. Subukan muli.')}
  const advance=()=>{if(!correct)return;if(step+1>=total){setDone(true);return}setStep(v=>v+1);setCorrect(false);setMessage('');setLetters([]);setWord('')}
  const card=w===5?unCards[step]:globalCards[Math.min(step,globalCards.length-1)]
  const groups=w===5?['ICJ','Secretariat','General Assembly','Security Council']:['Kultural','Politikal','Ekonomiko']
