@@ -186,11 +186,10 @@ export default function App() {
   if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
   if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card rpg-login-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
-    <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
-    {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Student practice (device-only saving)</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
-    {(cloudDemo || studentIdMode) && <p className="hint">Ang pangalan, section at formative game progress ay ise-save sa Firebase at makikita ng authorized teacher. Hindi ito academic grades.</p>}
+    <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="rpg-login-edition">TIMEKEEPER CHRONICLES</p><p className="intro">Lakbayin ang kasaysayan. Harapin ang mga hamon. Ibalik ang kapangyarihan ng panahon.</p>
+    <div className="rpg-login-divider"><span>STUDENT PORTAL</span></div>
     {loginNotice&&<p role="status" style={{color:'#8ceab5'}}>{loginNotice}</p>}
-    {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="DEMO-001" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng guro. Mag-logout bago ipagamit ang device sa iba. Kung nakalimutan ang password, makipag-ugnayan sa guro.</p>{!configured&&<p role="alert">Firebase configuration required.</p>}</form> : <form onSubmit={enter}>
+    {studentIdMode ? <form onSubmit={enter}><label>Student Login ID<input value={studentId} onChange={e=>setStudentId(e.target.value.toUpperCase())} placeholder="Ilagay ang Student ID" autoComplete="username" required maxLength={12} disabled={busy}/></label><label>Password<input value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} type="password" autoComplete="current-password" required disabled={busy}/></label><button className="primary" type="submit" disabled={busy||!configured}>{busy?'Kumokonekta…':'ENTER THE CITADEL →'}</button><p className="hint">Gamitin ang account na ibinigay ng iyong guro.</p>{!configured&&<p role="alert">Hindi available ang login sa ngayon. Makipag-ugnayan sa iyong guro.</p>}</form> : <form onSubmit={enter}>
       <label>Pangalan ng Manlalakbay<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ilagay ang buong pangalan" maxLength={100} readOnly={!!data.player} disabled={busy||saving} required/></label>
       <label>Seksyon<select value={section} disabled={busy||saving||!!data.section} onChange={e=>setSection(e.target.value)} required><option value="">Piliin ang section</option>{sections.map(item=><option key={item}>{item}</option>)}</select></label>
       <button className="primary" disabled={busy||saving} type="submit">{busy?'Kumokonekta…':data.player?'IPAGPATULOY ANG PAGLALAKBAY →':'SIMULAN ANG PAGLALAKBAY →'}</button>
@@ -200,7 +199,8 @@ export default function App() {
       if (!window.confirm('I-reset lamang ang demo progress sa browser na ito? Hindi gagalawin ang Firebase records.')) return
       localStorage.removeItem(localKey);setData(blankCampaign());setName('');setSection('');setTerm(1);setDirty(false);setError('')
     }}>RESET DEMO PROFILE</button>}
-    <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER LOGIN / PREVIEW</button>
+    <button type="button" disabled={busy||saving} style={{...termButton,width:'100%',marginTop:16}} onClick={()=>setScreen('teacher')}>🔑 TEACHER ACCESS</button>
+    {(cloudDemo || studentIdMode) && <details className="rpg-login-privacy"><summary>Paunawa sa privacy</summary><p>Ang pangalan, seksyon at progreso sa laro ay iniimbak upang maipagpatuloy ang iyong paglalakbay at masubaybayan ng awtorisadong guro ang iyong pagkatuto. Ang resulta ng laro ay para sa formative practice at hindi direktang marka sa asignatura. Mag-logout pagkatapos gumamit ng shared device.</p></details>}
     {error && <p role="alert" style={{color:'#ffb2b9'}}>{error} {session && error.startsWith('Hindi na-save') && <button style={termButton} onClick={()=>setDirty(true)}>Retry Save</button>}</p>}
   </section></main>
   const progress:PlayerProgress = {...data.terms[term],player:data.player,section:data.section,role:data.role ?? undefined}
