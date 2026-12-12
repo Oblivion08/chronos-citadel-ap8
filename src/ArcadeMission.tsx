@@ -1,19 +1,43 @@
 import {useRef,useState} from 'react'
 import type {Level} from './gameData'
 import './arcade.css'
-export const arcadeNames=['Cold War Artifact Quest','Crisis Rescue Maze','History Block Blast']
+export const arcadeNames=['Chrono Bubble Shooter','Crisis Rescue Maze','History Block Blast']
 type Props={level:Level;onBack:()=>void;onComplete:()=>void;role?:string}
-export default function ArcadeMission(p:Props){return p.level.week===3?<Blocks {...p}/>:p.level.week===2?<Maze {...p}/>:<Quest {...p}/>}
+export default function ArcadeMission(p:Props){return p.level.week===3?<Blocks {...p}/>:p.level.week===2?<Maze {...p}/>:<Bubble {...p}/>}
 function Checkpoint({level,index,onPass}:{level:Level;index:number;onPass:()=>void}){
  const q=level.questions[index%level.questions.length], [choice,setChoice]=useState<number|null>(null)
  return <section className="arcade-clue"><p className="eyebrow">HISTORICAL CHECKPOINT</p><h3>{q.prompt}</h3><div className="arcade-choices">{q.choices.map((c,i)=><button type="button" key={i} disabled={choice===q.answer} onClick={()=>setChoice(i)}>{c}</button>)}</div>{choice!==null&&<p role="status">{choice===q.answer?q.explanation:'Subukan muli.'}</p>}{choice===q.answer&&<button type="button" className="primary" onClick={onPass}>CONTINUE →</button>}</section>
 }
-const treasure=[1,7,12,18,23]
-const decoys=[3,9,15,21]
-function Quest({level,onBack,onComplete}:Props){
- const [opened,setOpened]=useState<number[]>([]),[clues,setClues]=useState(0),[message,setMessage]=useState('Pumili ng mga kahon upang mahanap ang nawawalang artifacts.')
- const found=opened.filter(i=>treasure.includes(i)).length,checkpoint=found>=2*(clues+1)&&clues<2,won=found===5&&clues===2
- return <section className="challenge-page arcade"><button type="button" className="back" onClick={onBack}>← Bumalik</button><p className="eyebrow">TERM 3 • SPECIAL MISSION</p><h2>Cold War Artifact Quest</h2><p>Hanapin ang 5 artifacts sa archive. May dalawang historical checkpoint. Walang timer.</p><div className="arcade-hud"><span>◆ {found}/5</span><span>📜 {clues}/2</span></div><div style={{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:8,maxWidth:420,margin:'16px auto'}}>{Array.from({length:25},(_,i)=><button type="button" key={i} aria-label={'Archive box '+(i+1)} disabled={opened.includes(i)||checkpoint||won} style={{aspectRatio:'1',fontSize:24,background:opened.includes(i)?treasure.includes(i)?'#38775e':'#283249':'#6b5035'}} onClick={()=>{setOpened(v=>[...v,i]);setMessage(treasure.includes(i)?'Artifact recovered!':decoys.includes(i)?'Lumang archive. Maghanap pa.':'Walang artifact dito.')}}>{opened.includes(i)?treasure.includes(i)?'💎':decoys.includes(i)?'📁':'·':'📦'}</button>)}</div><p role="status">{message}</p>{checkpoint&&<Checkpoint key={clues} level={level} index={clues} onPass={()=>setClues(v=>v+1)}/ >}{won&&<button type="button" className="primary" onClick={onComplete}>BOSS BATTLE →</button>}</section>
+const orbColors=['#ef6b77','#57a9ef','#f2c65b','#61d5a1']
+const orbSymbols=['✦','◆','☀','●']
+const newBoard=()=>Array.from({length:48},(_,i)=>i<24?Math.floor(i/2)%4:-1)
+function Bubble({level,onBack,onComplete}:Props){
+ const [board,setBoard]=useState(newBoard),[ammo,setAmmo]=useState(0),[next,setNext]=useState(1),[score,setScore]=useState(0),[combo,setCombo]=useState(0),[clues,setClues]=useState(0),[shots,setShots]=useState(0),[effect,setEffect]=useState<{col:number;row:number;color:number;id:number}|null>(null),[message,setMessage]=useState('Tap ang column upang magpaputok ng bubble.')
+ const checkpoint=score>=(clues+1)*60&&clues<2,won=clues===2
+ const locked=useRef(false)
+ const neighbors=(i:number)=>[i>=6?i-6:-1,i<42?i+6:-1,i%6?i-1:-1,i%6<5?i+1:-1].filter(n=>n>=0)
+ function shoot(col:number){
+  if(checkpoint||won||locked.current)return
+  const b=[...board];let row=7;while(row>=0&&b[row*6+col]===-1)row--;row++
+  if(row>=8){setMessage('Puno ang column. Pumili ng iba.');return}
+  locked.current=true;const idx=row*6+col;b[idx]=ammo
+  const group=new Set<number>([idx]),queue=[idx];while(queue.length){for(const n of neighbors(queue.shift()!))if(b[n]===ammo&&!group.has(n)){group.add(n);queue.push(n)}}
+  const popped=group.size>=3?group.size:0
+  if(popped){group.forEach(i=>b[i]=-1);const attached=new Set<number>(),q:number[]=[];for(let i=0;i<6;i++)if(b[i]>=0){attached.add(i);q.push(i)}while(q.length){for(const n of neighbors(q.shift()!))if(b[n]>=0&&!attached.has(n)){attached.add(n);q.push(n)}}let dropped=0;b.forEach((v,i)=>{if(v>=0&&!attached.has(i)){b[i]=-1;dropped++}});setScore(s=>s+(popped+dropped)*10);setCombo(c=>c+1);setMessage('POP! '+(popped+dropped)+' bubbles cleared!')}
+  else{setCombo(0);setMessage('Bumuo ng 3 magkakaparehong bubbles.')}
+  setEffect({col,row,color:ammo,id:shots+1});setShots(s=>s+1);setBoard(b);setAmmo(next);const available=[...new Set(b.filter(v=>v>=0))];setNext(available.length?available[Math.floor(Math.random()*available.length)]:0);locked.current=false
+ }
+ function reset(){setBoard(newBoard());setAmmo(0);setNext(1);setScore(0);setCombo(0);setClues(0);setShots(0);setEffect(null);setMessage('Tap ang column upang magpaputok ng bubble.')}
+ const empty=board.every(v=>v<0),full=Array.from({length:6},(_,i)=>board[42+i]>=0).every(Boolean)
+ function pass(){setClues(c=>c+1);if(empty&&clues===0)setBoard(newBoard())}
+ return <section className="challenge-page arcade"><style>{'@keyframes chrono-shot{from{transform:translateY(200px);opacity:1}to{transform:translateY(0);opacity:0}} @keyframes chrono-pop{from{transform:scale(.6)}to{transform:scale(1)}}'}</style><button type="button" className="back" onClick={onBack}>← Bumalik</button><p className="eyebrow">TERM 3 • ARCADE TRIAL</p><h2>Chrono Bubble Shooter</h2><p>Magpaputok sa column. Pagdikitin ang 3 o higit pang magkakulay na bubbles para sumabog. Makakuha ng 120 points at sagutin ang 2 Cold War checkpoints.</p><div className="arcade-hud"><span>⭐ {score}/120</span><span>🔥 Combo {combo}</span><span>📜 {clues}/2</span></div>
+ <div style={{maxWidth:390,margin:'auto',background:'radial-gradient(ellipse at top,#344b78,#0b1429)',border:'2px solid #b69a61',borderRadius:18,padding:8}}>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(6,minmax(0,1fr))',gap:3}}>{board.map((v,i)=><button type="button" key={i} aria-label={'Shoot column '+(i%6+1)} disabled={checkpoint||won||full||empty} onClick={()=>shoot(i%6)} style={{position:'relative',aspectRatio:'1',minHeight:0,padding:0,border:'1px solid #6c83ab22',borderRadius:8,background:'transparent',opacity:1}}>{v>=0&&<span style={{display:'grid',placeItems:'center',width:'92%',height:'92%',margin:'auto',borderRadius:'50%',background:'radial-gradient(circle at 30% 25%,#ffffffbb,'+orbColors[v]+' 38%,#111827 140%)',color:'#17233a',fontWeight:900,fontSize:'clamp(12px,4vw,24px)',boxShadow:'0 3px 6px #0006'}}>{orbSymbols[v]}</span>}{effect&&effect.col===i%6&&effect.row===Math.floor(i/6)&&<span key={effect.id} style={{position:'absolute',inset:'5%',borderRadius:'50%',background:orbColors[effect.color],pointerEvents:'none',animation:'chrono-shot .28s ease-out both'}}/>}</button>)}</div>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:4,marginTop:8}}>{Array.from({length:6},(_,i)=><button type="button" key={i} disabled={checkpoint||won||full||empty} onClick={()=>shoot(i)} style={{padding:4,minHeight:44,touchAction:'manipulation'}}>↑</button>)}</div>
+ <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:14,padding:12}}><span>SHOOT</span><span style={{display:'grid',placeItems:'center',width:42,height:42,borderRadius:'50%',background:orbColors[ammo],color:'#101827',fontSize:24}}>{orbSymbols[ammo]}</span><button type="button" disabled={checkpoint||won||full||empty} onClick={()=>{setAmmo(next);setNext(ammo)}}>⇄ Swap</button><span style={{color:orbColors[next],fontSize:24}}>{orbSymbols[next]}</span></div></div><p role="status">{message}</p>
+ {checkpoint&&<Checkpoint key={clues} level={level} index={clues} onPass={pass}/>}
+ {won?<button type="button" className="primary" onClick={onComplete}>MISSION COMPLETE • BOSS BATTLE →</button>:!checkpoint&&full?<><p>Napuno ang board. Subukan muli!</p><button type="button" onClick={reset}>RETRY</button></>:!checkpoint&&empty?<button type="button" onClick={()=>setBoard(newBoard())}>NEXT WAVE →</button>:null}
+ {!won&&<button type="button" onClick={reset} style={{marginTop:10}}>Restart trial</button>}</section>
 }
 const map=['.......','.##.##.','...A...','.##.##.','B.....C','.##.##.','.......']
 function Maze({level,onBack,onComplete}:Props){
