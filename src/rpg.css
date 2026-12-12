@@ -104,3 +104,27 @@ body{background:radial-gradient(ellipse at 50% 0,#28385a 0,#101a31 45%,#070d1d 1
 .rpg-mission-brief .mission button{min-height:44px}
 @media(max-width:760px){.rpg-character-select .rpg-roles{grid-template-columns:repeat(2,minmax(0,1fr))!important}.rpg-campaign .map-path{grid-template-columns:1fr!important}.rpg-campaign .level-node{min-height:96px;padding:12px!important}.rpg-campaign .hero-panel{align-items:stretch;flex-direction:column}.rpg-campaign .player-rank{min-width:0}.rpg-campaign-stats span{font-size:1rem}.rpg-campaign-stats small{font-size:.55rem}.rpg-teacher-nav{margin:8px!important}.rpg-teacher-nav button{font-size:.8rem}}
 
+
+/* V4.9.4 Timekeeper Chronicles — trial theme */
+:root{--rpg-gold:#e0bd83;--rpg-navy:#11192f}
+body{background:#0c1329 url('/timekeeper-realm.svg') center/cover fixed no-repeat!important}
+.app-shell,.gate{background:transparent!important}
+.gate .starscape{opacity:.18;pointer-events:none}
+.gate-card,.hero-panel,.level-banner,.question-card,.result-card{background-image:linear-gradient(145deg,#252e4bea,#11192ded)!important;border-color:#b69a69!important;box-shadow:0 0 0 3px #171c31,0 0 0 4px #826c50,0 18px 46px #0008!important}
+.topbar,.rpg-teacher-nav,.rpg-term-switch{background:#121a30ed!important;border-color:#8e7956!important}
+.rpg-login-card .crest{border:1px solid #c6a570;border-radius:50%;box-shadow:0 0 0 6px #b59b6830,0 0 32px #8970d34d}
+.rpg-campaign .rpg-quest-heading{background:linear-gradient(115deg,#372b50ed,#18263eed)!important;border-color:#b59a69}
+.rpg-campaign .player-rank,.rpg-campaign-stats span{background:linear-gradient(145deg,#303554,#19243b)!important;border-color:#736b89}
+.rpg-campaign .level-node:not(:disabled){background:linear-gradient(135deg,#2e3557,#141e35)!important}
+.rpg-campaign .level-node.done{background:linear-gradient(135deg,#294b46,#1a2d38)!important;border-color:#78b89e!important}
+.rpg-campaign .level-node.locked{background:#151e32ed!important;border-color:#535b78!important}
+.rpg-campaign .node-orb{background:radial-gradient(circle,#504777,#202c48);box-shadow:0 0 0 4px #ad93ec20,0 0 19px #9d82e333}
+.rpg-character-select .rpg-role-card{background:linear-gradient(155deg,#30334f,#151f37)!important}
+.rpg-character-select .rpg-role-card[aria-pressed=true]{background:linear-gradient(155deg,#45436b,#22314d)!important}
+.rpg-mission-brief .mission,.rpg-admin-panel,.rpg-admin-stats article{background:linear-gradient(145deg,#2a3452ed,#141e33f5)!important}
+.challenge-page.arcade{background:radial-gradient(ellipse at top,#343454f5,#111d33f7 72%)!important}
+.arcade .arcade-clue{background:linear-gradient(145deg,#333752,#1a263e)!important}
+.arcade .arcade-hud>span{background:#2c3553!important}
+.arcade .arcade-control-deck{border-color:#716585}
+.arcade .arcade-progress i,.rpg-quest-progress i{background:linear-gradient(90deg,#ad91d7,#e4c38b)}
+@media(max-width:600px){body{background-position:67% center!important;background-attachment:scroll!important}.gate-card,.hero-panel,.level-banner{background-image:linear-gradient(145deg,#252e4bf5,#11192df5)!important}}
