@@ -594,7 +594,7 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
     <p className="hint">Isa kang tagapagligtas ng kasaysayan. Piliin ang karakter na nais mong gampanan. Magagamit ang natatanging kakayahan nang isang beses sa bawat Boss Battle.</p>
     <div className="rpg-roles" role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
       {roles.map(role => <button className="rpg-role-card" key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
-        <Portrait role={role} muted={muted}/><span className="rpg-role-tag">{selected===role.id?"✓ SELECTED":"CHRONOS HERO"}</span>
+        <Portrait role={role}/><span className="rpg-role-tag">{selected===role.id?"✓ SELECTED":"CHRONOS HERO"}</span>
         <strong style={{ display: 'block', fontSize: '1.4rem', color: role.color }}>{role.name}</strong>
         <small style={{ color: '#c2cde8', fontWeight: 800 }}>{role.title}</small>
         <p style={{ lineHeight: 1.5 }}>{role.description}</p>
@@ -654,7 +654,7 @@ function LevelBrief({ level, viewed, onView, onOrder, onBack }: { level: Level; 
 }
 
 function MiniMission({ level, picks, choose, onBack, onComplete, muted, role }: { level: Level; picks: string[]; choose: (item: string) => void; onBack: () => void; onComplete: () => void; muted: boolean; role?:string }) {
-  if(isArcade(level))return <ArcadeMission key={level.week} level={level} onBack={onBack} onComplete={onComplete} role={role}/>
+  if(isArcade(level))return <ArcadeMission key={level.week} level={level} onBack={onBack} onComplete={onComplete} role={role} muted={muted}/>
   if (level.miniGame === 'match' && level.matchPairs) return <MatchMission level={level} pairs={level.matchPairs} onBack={onBack} onComplete={onComplete} muted={muted} />
   if (level.miniGame === 'scramble' && level.scramble) return <ScrambleMission level={level} clue={level.scramble.clue} answer={level.scramble.answer} onBack={onBack} onComplete={onComplete} muted={muted} />
   if (level.miniGame === 'fact' && level.facts) return <FactMission level={level} facts={level.facts} onBack={onBack} onComplete={onComplete} muted={muted} />
