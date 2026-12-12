@@ -184,7 +184,7 @@ export default function App() {
   }
   if(screen==='password'&&session)return <StudentPasswordForm requiredChange={!!session.mustChangePassword} onCancel={()=>{if(session.mustChangePassword){void exitStudent()}else setScreen('campaign')}} onChanged={()=>{setSession(null);setData(blankCampaign());setStudentPassword('');setName('');setSection('');setDirty(false);setError('');setLoginNotice('Password changed. Log in again with your new password.');setScreen('gate')}}/>
   if (screen === 'teacher') return <TeacherAccess onExit={() => setScreen('gate')} />
-  if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card">
+  if (screen === 'gate') return <main className="gate"><div className="starscape"/><section className="gate-card rpg-login-card">
     <div className="crest">⌛</div><p className="eyebrow">PROJECT E-LARO • ARALING PANLIPUNAN 8</p>
     <h1>CHRONOS<br/><span>CITADEL</span></h1><p className="intro">Isang manlalakbay, isang karakter, tuloy-tuloy na kampanya sa lahat ng termino.</p>
     {localDemo ? <p style={{color:'#8ceab5'}}>Project E-LARO • Student practice (device-only saving)</p> : <p style={{color:'#8ceab5'}}>Project E-LARO • Firebase Cloud Saving</p>}
@@ -432,7 +432,7 @@ function TeacherAccess({ onExit }: { onExit: () => void }) {
     setAuthorized(false); onExit()
   }
   if (authorized) return <main className="app-shell">
-    <nav aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
+    <nav className="rpg-teacher-nav" aria-label="Teacher dashboard navigation" style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:8,padding:16}}>
       {[1,2,3].map(n=><button key={n} style={{...termButton,background:!monitor&&!manage&&term===n?'#83631c':'#182b50'}} disabled={guard==='busy'} onClick={()=>{if(!canLeave())return;setTerm(n as Term);setMonitor(false);setManage(false)}}>TERM {n}</button>)}
       <button style={termButton} disabled={guard==='busy'} onClick={()=>{if(!canLeave())return;setMonitor(true);setManage(false)}}>Student Monitoring</button>{studentIdMode&&accountRequest&&<button style={termButton} onClick={()=>{setManage(true);setMonitor(false)}}>Manage Students</button>}<button style={termButton} disabled={guard==='busy'} onClick={endSession}>Logout</button>
     </nav>
@@ -494,7 +494,7 @@ function TeacherDashboard({ term, onExit }: { term:Term; onExit: () => void }) {
   const control = (active: boolean): React.CSSProperties => ({ border: '1px solid ' + (active ? '#ffd85a' : '#52689d'), borderRadius: 10, padding: '10px 14px', color: active ? '#111936' : '#f8fbff', background: active ? '#ffd85a' : '#16234b', fontWeight: 900 })
   return <main className="app-shell">
     <header className="topbar"><button className="brand" onClick={() => open('overview')}><span>⌛</span><b>TEACHER ACCESS • TERM {term}</b></button><button type="button" style={control(false)} onClick={onExit}>Logout</button></header>
-    <div className="map-page" style={{ paddingBottom: 30 }}>
+    <div className="map-page rpg-teacher-dashboard" style={{ paddingBottom: 30 }}>
       <section className="hero-panel"><div><p className="eyebrow">TEACHER PREVIEW • ALL GATES UNLOCKED</p><h2>Teacher Dashboard — Term {term}</h2><p>Direktang buksan at subukan ang anumang aralin. Walang student progress, stars o coins na mababago.</p></div></section>
       <section style={{ marginTop: 20, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }} aria-label="Pumili ng linggo">
         {levels.map((item, i) => <button type="button" key={item.week} aria-pressed={index === i} onClick={() => { setIndex(i); open('overview') }} style={{ ...control(index === i), textAlign: 'left' }}> {item.icon} Linggo {weekLabel(item)}<small style={{ display: 'block', marginTop: 5 }}>{item.realm}</small></button>)}
@@ -585,14 +585,14 @@ function StudentMonitor({readStudents}:{readStudents:(()=>Promise<StudentRow[]>)
 
 function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBack: () => void }) {
   const [selected, setSelected] = useState<RoleId | null>(null)
-  return <div className="challenge-page">
+  return <div className="challenge-page rpg-character-select">
     <button className="back" onClick={onBack}>← Bumalik sa Comic Lesson</button>
     <p className="eyebrow">CHRONOS GUILD • CHARACTER SELECTION</p>
     <h2>Piliin ang Iyong Role</h2>
     <p className="hint">Isa kang tagapagligtas ng kasaysayan. Piliin ang karakter na nais mong gampanan. Magagamit ang natatanging kakayahan nang isang beses sa bawat Boss Battle.</p>
     <div className="rpg-roles" role="group" aria-label="Mga karakter" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14, margin: '24px 0' }}>
       {roles.map(role => <button className="rpg-role-card" key={role.id} type="button" aria-pressed={selected === role.id} onClick={() => setSelected(role.id)} style={{ padding: 22, textAlign: 'left', borderRadius: 18, background: selected === role.id ? '#253a64' : '#121f43', color: '#f8fbff', border: '2px solid ' + (selected === role.id ? role.color : '#536996'), boxShadow: selected === role.id ? '0 0 18px ' + role.color + '44' : '0 10px 24px #0004' }}>
-        <Portrait role={role}/>
+        <Portrait role={role}/><span className="rpg-role-tag">{selected===role.id?"✓ SELECTED":"CHRONOS HERO"}</span>
         <strong style={{ display: 'block', fontSize: '1.4rem', color: role.color }}>{role.name}</strong>
         <small style={{ color: '#c2cde8', fontWeight: 800 }}>{role.title}</small>
         <p style={{ lineHeight: 1.5 }}>{role.description}</p>
@@ -601,7 +601,7 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
         {selected === role.id && <p style={{ color: role.color, fontWeight: 900, marginBottom: 0 }}>✓ Napiling karakter</p>}
       </button>)}
     </div>
-    <button className="primary" type="button" disabled={!selected} style={{ padding: '14px 24px', borderRadius: 12, opacity: selected ? 1 : .5 }} onClick={() => { if (selected) onSelect(selected) }}>SIMULAN ANG MISYON →</button>
+    <button className="primary" type="button" disabled={!selected} style={{ padding: '14px 24px', borderRadius: 12, opacity: selected ? 1 : .5 }} onClick={() => { if (selected) onSelect(selected) }}>CONFIRM HERO • SIMULAN →</button>
     <p className="hint">Ang role, stars at coins ay para sa formative practice, hindi direktang marka sa asignatura.</p>
   </div>
 }
@@ -609,24 +609,24 @@ function RoleSelect({ onSelect, onBack }: { onSelect: (id: RoleId) => void; onBa
 function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,cloud }: { term:Term;switchTerm:(term:Term)=>void;progress:PlayerProgress;unlocked:number;rank:string;openLevel:(i:number)=>void;onExit:()=>void;cloud:string }) {
   const levels = campaigns[term]
   const role = roles.find(item => item.id === progress.role)
-  return <div className="map-page">
+  return <div className="map-page rpg-campaign">
     <section className="hero-panel">
-      <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa — Term {term}</h2><p>Bawat linggo ay may tatlong hamon: Suri-Aral, Ayusin ang Panahon, at Boss Battle.</p></div>
+      <div><p className="eyebrow">MALIGAYANG PAGBABALIK, {progress.player.toUpperCase()}!</p><h2>Ang Mapa — Term {term}</h2><p>Bawat gate ay may Comic Lesson, Mini-game at Boss Battle.</p></div>
       <div className="player-rank"><small>KASALUKUYANG RANGGO</small><strong>{rank}</strong><span>{progress.completed.length}/{levels.length} tarangkahan</span>{role && <div style={{ marginTop: 12, borderTop: '1px solid #6d83be55', paddingTop: 10 }}><Portrait key={role.id} role={role} small/><small>AKING ROLE</small><strong style={{ fontFamily: 'inherit', fontSize: '1rem', color: role.color }}>{role.icon} {role.name}</strong><span>{role.power}</span></div>}</div>
     </section>
-    <div style={{ display:'flex',flexWrap:'wrap',gap:10,marginTop:18 }}>
+    <div className="rpg-term-switch">
       {[1,2,3].map(n=><button key={n} type="button" aria-pressed={term===n} onClick={()=>switchTerm(n as Term)} style={{...termButton,background:term===n?'#83631c':'#182b50'}}>TERM {n}</button>)}
 
-      <span style={{alignSelf:'center'}}>Term stars: {progress.stars}/{levels.length*3} · Coins: {progress.coins}</span>
+      <div className="rpg-campaign-stats"><span>⭐ {progress.stars}/{levels.length*3}<small>TERM STARS</small></span><span>🪙 {progress.coins}<small>COINS</small></span><span>🏰 {progress.completed.length}/{levels.length}<small>GATES CLEARED</small></span></div>
     </div>
-    <section className="rpg-quest-heading"><p className="eyebrow">CHRONOS ACADEMY • QUEST JOURNAL</p><h3>{term===3?'The New World Order':term===2?'Age of Revolution':'Origins of Civilization'}</h3><p>Restored gates: {progress.completed.length} / {levels.length}</p></section><section className="map-path rpg-map" aria-label="Mga linggo">
+    <section className="rpg-quest-heading"><p className="eyebrow">CHRONOS ACADEMY • QUEST JOURNAL</p><h3>{term===3?'The New World Order':term===2?'Age of Revolution':'Origins of Civilization'}</h3><p>Restored gates: {progress.completed.length} / {levels.length}</p><div className="rpg-quest-progress"><i style={{width:100*progress.completed.length/levels.length+"%"}}/></div></section><section className="map-path rpg-map" aria-label="Mga linggo">
       {levels.map((level, index) => {
         const done = progress.completed.includes(level.week)
         const locked = level.week > unlocked
         return <button key={level.week} className={`level-node ${done ? 'done' : ''} ${locked ? 'locked' : ''}`} style={{'--level-color': level.color} as React.CSSProperties} onClick={() => openLevel(index)} disabled={locked}>
           <span className="node-line" />
           <span className="node-orb">{locked ? '🔒' : done ? '✓' : level.icon}</span>
-          <span className="node-copy"><small>LINGGO {weekLabel(level)}</small><b>{level.realm}</b><em>{done ? `⭐ ${progress.scores[level.week] || 0}/5 • Natapos` : locked ? 'Tapusin muna ang naunang linggo' : 'Bukas na ang tarangkahan'}</em></span>
+          <span className="node-copy"><small>LINGGO {weekLabel(level)}</small><b>{level.realm}</b><span className="rpg-node-topic">{level.title}</span><em>{done ? `⭐ ${progress.scores[level.week] || 0}/5 • Natapos` : locked ? 'Tapusin muna ang naunang linggo' : 'Bukas na ang tarangkahan'}</em></span>
         </button>
       })}
     </section>
@@ -637,7 +637,7 @@ function WorldMap({ term,switchTerm,progress,unlocked,rank,openLevel,onExit,clou
 function LevelBrief({ level, viewed, onView, onOrder, onBack }: { level: Level; viewed: boolean; onView: () => void; onOrder: () => void; onBack: () => void }) {
   const [comicOpen, setComicOpen] = useState(false)
   const openComic = () => { onView(); setComicOpen(true) }
-  return <div className="mission-page">
+  return <div className="mission-page rpg-mission-brief">
     <button className="back" onClick={onBack}>← Bumalik sa Mapa</button>
     <section className="level-banner" style={{'--level-color': level.color} as React.CSSProperties}>
       <div><p className="eyebrow">LINGGO {weekLabel(level)} • {level.realm}</p><h2>{level.title}</h2><p>{level.subtitle}</p></div><div className="big-icon">{level.icon}</div>
